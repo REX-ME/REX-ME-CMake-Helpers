@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Testing &amp; contributing · RCM</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/theme-init.js"></script>
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <nav class="sidebar" id="sidebar" aria-label="Documentation"></nav>
+  <div class="backdrop" id="backdrop"></div>
+  <main class="content">
+    <article class="doc">
+
+      <h1>Testing &amp; contributing</h1>
+      <p class="lead">How the repository is organized, how to add a module, and how the tests run. Tests are part of the repository only and are never included in the installers.</p>
+
+      <h2 id="layout">Repository layout</h2>
+      <pre><code class="language-text">CMakeLists.txt                  builds installers and registers tests
+installer/                      installer generator (RCMInstaller.cmake, Windows C source, shell template)
+tests/
+  RCMTesting.cmake              rcmAddScriptTest, rcmAddCaseTest
+  RunCase.cmake                 driver for case tests
+  CaseProject/                  throwaway project used by case tests
+Target/
+  RCM_Target.cmake
+  tests/
+    CMakeLists.txt              registers the tests of this module
+    unit.cmake                  script-mode unit tests
+    src/                        C sources used by the cases
+    cases/*.cmake               one case per file
+docs/                           this documentation
+.github/workflows/              CI</code></pre>
+
+      <h2 id="adding-a-module">Adding a module</h2>
+      <p>No existing file has to change. Create <code>&lt;Name&gt;/RCM_&lt;Name&gt;.cmake</code> and re-run CMake. The installers (<code>rcm_installer_&lt;Name&gt;</code> and <code>All</code>) and, if present, <code>&lt;Name&gt;/tests/CMakeLists.txt</code> are picked up automatically. To list the module in this documentation, add a page and an entry in <code>docs/assets/nav.js</code>.</p>
+      <ul>
+        <li>The directory name equals the module name: <code>Logging/RCM_Logging.cmake</code>.</li>
+        <li>The file name matches <code>RCM_&lt;Name&gt;.cmake</code>, where <code>&lt;Name&gt;</code> consists of <code>A-Za-z0-9_</code>. <code>All</code> is reserved.</li>
+        <li>Start the module with <code>include_guard(GLOBAL)</code>.</li>
+        <li>Use unique function names with a module prefix (<code>rcmLogging...</code>, <code>__rcmLogging...</code> for internals), because <code>find_package(RCM)</code> loads all modules into one namespace.</li>
+        <li>Modules must not depend on other modules, and only the single module file is installed.</li>
+        <li>Optional per-module version: <code>set(RCM_VERSION_Logging 1.2.0)</code> before the module loop in <code>CMakeLists.txt</code>.</li>
+      </ul>
+
+      <h2 id="test-api">Test framework</h2>
+      <p>A module's <code>tests/CMakeLists.txt</code> can use two functions. Test names are <code>&lt;Module&gt;.&lt;name&gt;</code>, and the module name is the test label.</p>
+
+      <h3>rcmAddScriptTest</h3>
+      <p>Runs <code>tests/&lt;script&gt;.cmake</code> in script mode (<code>cmake -P</code>). The variable <code>RCM_MODULE</code> holds the module file path.</p>
+      <pre><code class="language-cmake">rcmAddScriptTest(&lt;module&gt; &lt;script&gt;)</code></pre>
+
+      <h3>rcmAddCaseTest</h3>
+      <p>Includes <code>tests/cases/&lt;case&gt;.cmake</code> in a fresh throwaway project that has the module loaded.</p>
+      <pre><code class="language-cmake">rcmAddCaseTest(&lt;module&gt; &lt;case&gt; [RUN &lt;CONFIGURE|BUILD|CTEST&gt;] [FAILS_WITH &lt;text&gt;...])</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Argument</th><th>Description</th></tr></thead>
+        <tbody>
+        <tr><td><code>RUN CONFIGURE</code></td><td>(default) Only configure. Fast, no linking.</td></tr>
+        <tr><td><code>RUN BUILD</code></td><td>Configure and build.</td></tr>
+        <tr><td><code>RUN CTEST</code></td><td>Configure, build and run <code>ctest</code> in the case project.</td></tr>
+        <tr><td><code>FAILS_WITH</code></td><td>The case is expected to fail. Every text must appear in the output. Whitespace is normalized, and texts must not contain <code>;</code> or <code>|</code>.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Inside a case file these are available:</p>
+      <ul>
+        <li><code>SRC</code>: the module's <code>tests/src</code> directory.</li>
+        <li><code>assertEqual(actual expected label)</code>, <code>assertTarget(name)</code>, <code>assertAlias(alias target)</code>, <code>assertProperty(target property expected)</code>, <code>assertPropertyContains(target property item)</code>.</li>
+      </ul>
+      <pre><code class="language-cmake"># cases/executable_alias.cmake
+rcmAddExecutable(app ALIAS App::main SOURCES "${SRC}/main.c")
+
+assertProperty(app TYPE EXECUTABLE)
+assertAlias(App::main app)</code></pre>
+      <pre><code class="language-cmake"># tests/CMakeLists.txt
+rcmAddCaseTest(Target executable_alias)
+rcmAddCaseTest(Target err_no_sources
+    FAILS_WITH "rcmAddExecutable(foo): Argument 'SOURCES' must have at least one value!")</code></pre>
+
+      <h2 id="running-tests">Running tests</h2>
+      <pre><code class="language-sh">cmake -S . -B build
+ctest --test-dir build --output-on-failure -j8
+ctest --test-dir build -R "^Target\.err_"        # only error cases
+cmake -S . -B build -DRCM_BUILD_TESTING=OFF       # disable tests</code></pre>
+      <p>The driver forwards the generator, <code>CMAKE_C_COMPILER</code>, <code>CMAKE_MAKE_PROGRAM</code> and <code>CMAKE_TOOLCHAIN_FILE</code> to the throwaway projects. Select your compiler when configuring (<code>-DCMAKE_C_COMPILER=clang</code>) or set <code>CC</code>. Every case starts its own CMake run, so use <code>-j</code>.</p>
+
+      <h2 id="ci">Continuous integration</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Workflow</th><th>Trigger</th><th>Does</th></tr></thead>
+        <tbody>
+        <tr><td><code>tests.yml</code></td><td>every push</td><td>Configures on Linux and runs all tests with CTest.</td></tr>
+        <tr><td><code>release-assets.yml</code></td><td>manual (<em>Run workflow</em>)</td><td>Builds all installers on Linux (Windows via MinGW-w64) and uploads <code>RCM-windows.zip</code>, <code>RCM-linux.tar.gz</code>, <code>RCM-macos.tar.gz</code> and <code>SHA256SUMS</code> as the artifact <code>rcm-installers</code>.</td></tr>
+        </tbody>
+      </table></div>
+      <p>The release workflow can also be started from the command line:</p>
+      <pre><code class="language-sh">gh workflow run release-assets.yml</code></pre>
+      <p>The Unix archives are <code>.tar.gz</code> to keep the executable bit of the installers.</p>
+
+    </article>
+  </main>
+  <script src="assets/nav.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

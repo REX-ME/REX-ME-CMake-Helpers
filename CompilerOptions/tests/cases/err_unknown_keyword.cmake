@@ -1,0 +1,1 @@
+rcmGetCompilerOptions(out OPTIONS WARN_TYPO)

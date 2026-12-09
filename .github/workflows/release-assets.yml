@@ -1,0 +1,42 @@
+name: Release assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MinGW-w64 cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+
+      - name: Configure
+        run: cmake -S . -B build -DRCM_BUILD_TESTING=OFF
+
+      - name: Build installers
+        run: cmake --build build --target rcm_installers
+
+      - name: Package
+        working-directory: build/rcm_installers
+        run: |
+          set -euo pipefail
+          ls -l
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          zip "$GITHUB_WORKSPACE/dist/RCM-windows.zip" *.exe
+          tar -czf "$GITHUB_WORKSPACE/dist/RCM-linux.tar.gz" *.sh
+          tar -czf "$GITHUB_WORKSPACE/dist/RCM-macos.tar.gz" *.command
+          cd "$GITHUB_WORKSPACE/dist"
+          sha256sum * > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rcm-installers
+          path: dist/*
+          if-no-files-found: error

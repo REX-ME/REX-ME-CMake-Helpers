@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>CompilerOptions · RCM</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/theme-init.js"></script>
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <nav class="sidebar" id="sidebar" aria-label="Documentation"></nav>
+  <div class="backdrop" id="backdrop"></div>
+  <main class="content">
+    <article class="doc">
+
+      <h1>CompilerOptions</h1>
+      <p class="lead">Maps abstract option keywords like <code>WARN_STRICT</code> or <code>OPT_SPEED</code> to the flags of GCC, Clang or MSVC.</p>
+      <pre><code class="language-cmake">find_package(RCM REQUIRED COMPONENTS CompilerOptions)</code></pre>
+
+      <h2 id="overview">Overview</h2>
+      <p>Every flag is wrapped in a <code>$&lt;COMPILE_LANGUAGE:...&gt;</code> generator expression, so it only reaches sources of the language it belongs to. A target made of <code>.c</code> and <code>.nasm</code> files never passes C flags to the assembler. C++-only keywords apply to <code>CXX</code> exclusively.</p>
+      <pre><code class="language-cmake">project(Mixed LANGUAGES C ASM_NASM)
+add_executable(app main.c start.nasm)
+rcmSetCompilerOptions(app OPTIONS WARN_STRICT)   # reaches main.c only</code></pre>
+      <p>A profile from the <a href="target.html">Target</a> module combines well with this module:</p>
+      <pre><code class="language-cmake">rcmConfigureProfile(strict)
+rcmSetCompilerOptions(strict OPTIONS WARN_STRICT WARN_ERROR)
+rcmAddLibrary(core SOURCES core.c PROFILE strict)</code></pre>
+
+      <h2 id="rcmGetCompilerOptions" class="fn">rcmGetCompilerOptions</h2>
+      <p>Resolves option keywords into flags and stores them in <code>&lt;outVar&gt;</code> in the caller's scope. The result is a list of generator expressions, meant for <code>target_compile_options()</code>. Keywords without an equivalent for the compiler produce nothing.</p>
+      <pre><code class="language-cmake">rcmGetCompilerOptions(
+    &lt;outVar&gt;
+    OPTIONS &lt;optionKeyword&gt;...
+    [FOR {SELECTED | GCC | CLANG | MSVC | APPLECLANG}]
+)</code></pre>
+      <pre><code class="language-cmake">rcmGetCompilerOptions(flags OPTIONS WARN_DEFAULT FOR GCC)
+# $&lt;$&lt;COMPILE_LANGUAGE:C&gt;:-Wall&gt;;$&lt;$&lt;COMPILE_LANGUAGE:C&gt;:-Wextra&gt;;
+# $&lt;$&lt;COMPILE_LANGUAGE:CXX&gt;:-Wall&gt;;$&lt;$&lt;COMPILE_LANGUAGE:CXX&gt;:-Wextra&gt;
+
+rcmGetCompilerOptions(flags OPTIONS WARN_DEFAULT OPT_BALANCED)
+target_compile_options(app PRIVATE ${flags})</code></pre>
+
+      <h2 id="rcmSetCompilerOptions" class="fn">rcmSetCompilerOptions</h2>
+      <p>Applies the resolved flags directly to <code>&lt;target&gt;</code> using <code>target_compile_options</code>.</p>
+      <pre><code class="language-cmake">rcmSetCompilerOptions(
+    &lt;target&gt;
+    [{PRIVATE | PUBLIC | INTERFACE}]
+    OPTIONS &lt;optionKeyword&gt;...
+    [FOR {SELECTED | GCC | CLANG | MSVC | APPLECLANG}]
+)</code></pre>
+      <ul>
+        <li>The default visibility is <code>PRIVATE</code>, and <code>INTERFACE</code> for <code>INTERFACE</code> libraries (profiles), where <code>PRIVATE</code> is not allowed.</li>
+        <li>Specifying more than one visibility is an error.</li>
+        <li>The target must exist.</li>
+      </ul>
+
+      <h2 id="selection">Compiler selection</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th><code>FOR</code></th><th>Behavior</th></tr></thead>
+        <tbody>
+        <tr><td><code>SELECTED</code> (default)</td><td>Uses <code>CMAKE_C_COMPILER_ID</code> and <code>CMAKE_CXX_COMPILER_ID</code> for every <em>enabled</em> language. A C-only project therefore gets no C++ flags.</td></tr>
+        <tr><td><code>GCC</code></td><td>GCC flags for C and C++.</td></tr>
+        <tr><td><code>CLANG</code></td><td>Clang flags for C and C++.</td></tr>
+        <tr><td><code>APPLECLANG</code></td><td>Same flags as <code>CLANG</code>.</td></tr>
+        <tr><td><code>MSVC</code></td><td>MSVC-style flags for C and C++.</td></tr>
+        </tbody>
+      </table></div>
+      <p>With <code>SELECTED</code>, the compiler ID maps as follows: <code>GNU</code> → GCC, <code>Clang</code> → Clang, <code>AppleClang</code> → AppleClang, <code>MSVC</code> → MSVC. <code>clang-cl</code> reports <code>Clang</code> with the MSVC frontend variant and gets MSVC flags. Other compilers fail with a message asking for an explicit <code>FOR</code>. If neither C nor C++ is enabled, <code>SELECTED</code> fails as well.</p>
+
+      <h2 id="keywords">Keywords</h2>
+      <p>A dash means: no flag for this compiler.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Keyword</th><th>GCC</th><th>Clang / AppleClang</th><th>MSVC</th><th>Info</th></tr></thead>
+        <tbody>
+        <tr class="group"><th colspan="5">Warnings</th></tr>
+        <tr><td><code>WARN_DEFAULT</code></td><td><code>-Wall</code> <code>-Wextra</code></td><td><code>-Wall</code> <code>-Wextra</code></td><td><code>/W3</code></td><td>Sensible default for everyday code</td></tr>
+        <tr><td><code>WARN_STRICT</code></td><td><code>-Wall</code> <code>-Wextra</code> <code>-Wpedantic</code></td><td><code>-Wall</code> <code>-Wextra</code> <code>-Wpedantic</code></td><td><code>/W4</code></td><td>Strict standards conformance</td></tr>
+        <tr><td><code>WARN_EXTRA</code></td><td><code>-Wshadow</code> <code>-Wconversion</code> <code>-Wdouble-promotion</code> <code>-Wformat=2</code></td><td><code>-Wshadow</code> <code>-Wconversion</code> <code>-Wdouble-promotion</code> <code>-Wformat=2</code></td><td><code>/w14242</code> <code>/w14254</code> <code>/w14263</code> <code>/w14287</code></td><td>Catches typical logic and type bugs</td></tr>
+        <tr><td><code>WARN_ALL</code></td><td><code>-Wall</code> <code>-Wextra</code> <code>-Wpedantic</code> <code>-Wshadow</code> <code>-Wconversion</code></td><td><code>-Weverything</code></td><td><code>/Wall</code></td><td>Maximum checking, includes system header noise with MSVC and Clang</td></tr>
+        <tr><td><code>WARN_ERROR</code></td><td><code>-Werror</code></td><td><code>-Werror</code></td><td><code>/WX</code></td><td>Treat all warnings as errors</td></tr>
+        <tr><td><code>WARN_OFF</code></td><td><code>-w</code></td><td><code>-w</code></td><td><code>/W0</code></td><td>Disable warnings, useful for external C libraries</td></tr>
+        <tr class="group"><th colspan="5">Optimization</th></tr>
+        <tr><td><code>OPT_NONE</code></td><td><code>-O0</code></td><td><code>-O0</code></td><td><code>/Od</code></td><td>No optimization, best debugging</td></tr>
+        <tr><td><code>OPT_DEBUG</code></td><td><code>-Og</code></td><td><code>-Og</code></td><td><code>/Od</code></td><td>Lightly optimized, still debuggable</td></tr>
+        <tr><td><code>OPT_BALANCED</code></td><td><code>-O2</code></td><td><code>-O2</code></td><td><code>/O2</code></td><td>Safe production default</td></tr>
+        <tr><td><code>OPT_SPEED</code></td><td><code>-O3</code></td><td><code>-O3</code></td><td><code>/O2</code></td><td>Maximum speed, includes auto-vectorization</td></tr>
+        <tr><td><code>OPT_SIZE</code></td><td><code>-Os</code></td><td><code>-Os</code></td><td><code>/O1</code></td><td>Minimal binary size</td></tr>
+        <tr><td><code>NATIVE_ARCH</code></td><td><code>-march=native</code></td><td><code>-march=native</code></td><td><code>/arch:AVX2</code></td><td>Uses the CPU instructions of the build machine</td></tr>
+        <tr><td><code>FAST_MATH</code></td><td><code>-ffast-math</code></td><td><code>-ffast-math</code></td><td><code>/fp:fast</code></td><td>Faster floats, breaks strict IEEE-754</td></tr>
+        <tr class="group"><th colspan="5">Debugging</th></tr>
+        <tr><td><code>DEBUG_INFO</code></td><td><code>-g</code></td><td><code>-g</code></td><td><code>/Z7</code></td><td>Debug symbols (DWARF / embedded CodeView)</td></tr>
+        <tr><td><code>DEBUG_FULL</code></td><td><code>-g3</code></td><td><code>-g3</code></td><td><code>/Z7</code></td><td>Includes macro definitions in the debugger</td></tr>
+        <tr><td><code>FRAME_POINTER</code></td><td><code>-fno-omit-frame-pointer</code></td><td><code>-fno-omit-frame-pointer</code></td><td><code>/Oy-</code></td><td>Clean stack traces for profilers and sanitizers</td></tr>
+        <tr class="group"><th colspan="5">Code generation and ABI</th></tr>
+        <tr><td><code>UTF8</code></td><td><code>-finput-charset=UTF-8</code> <code>-fexec-charset=UTF-8</code></td><td>– (UTF-8 is the default)</td><td><code>/utf-8</code></td><td>Prevents umlaut and encoding bugs on Windows</td></tr>
+        <tr><td><code>PIC</code></td><td><code>-fPIC</code></td><td><code>-fPIC</code></td><td>–</td><td>Position independent code, for shared libraries</td></tr>
+        <tr><td><code>HIDE_SYMBOLS</code></td><td><code>-fvisibility=hidden</code></td><td><code>-fvisibility=hidden</code></td><td>– (default in MSVC)</td><td>Exports only explicitly marked API functions</td></tr>
+        <tr><td><code>STACK_PROTECT</code></td><td><code>-fstack-protector-strong</code></td><td><code>-fstack-protector-strong</code></td><td><code>/GS</code></td><td>Protects against stack buffer overflows</td></tr>
+        <tr class="group"><th colspan="5">C++ only</th></tr>
+        <tr><td><code>NO_EXCEPTIONS</code></td><td><code>-fno-exceptions</code></td><td><code>-fno-exceptions</code></td><td><code>/EHs-c-</code></td><td>Disables try/catch</td></tr>
+        <tr><td><code>NO_RTTI</code></td><td><code>-fno-rtti</code></td><td><code>-fno-rtti</code></td><td><code>/GR-</code></td><td>Disables dynamic_cast and typeid</td></tr>
+        <tr><td><code>MSVC_RUNTIME_INFO</code></td><td>–</td><td>–</td><td><code>/permissive-</code> <code>/Zc:__cplusplus</code></td><td>Forces MSVC to modern C++ standard behavior</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2 id="notes">Notes</h2>
+      <ul>
+        <li>An unknown keyword fails and lists all valid ones.</li>
+        <li><code>NATIVE_ARCH</code> maps to <code>/arch:AVX2</code> on MSVC, which is not truly native.</li>
+        <li><code>/Oy-</code> is documented for x86 only and may produce a warning on x64.</li>
+        <li>Contradicting keywords such as <code>OPT_NONE OPT_SPEED</code> are not checked. The compiler decides which one wins, MSVC may report D9025.</li>
+        <li><code>PIC</code> on Windows targets is ignored by Clang with a warning. Together with <code>WARN_ERROR</code> this breaks the build, so leave <code>PIC</code> out there.</li>
+      </ul>
+
+    </article>
+  </main>
+  <script src="assets/nav.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

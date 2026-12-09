@@ -1,0 +1,1 @@
+rcmSetCompilerOptions(nope OPTIONS PIC)

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Installation · RCM</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/theme-init.js"></script>
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <nav class="sidebar" id="sidebar" aria-label="Documentation"></nav>
+  <div class="backdrop" id="backdrop"></div>
+  <main class="content">
+    <article class="doc">
+
+      <h1>Installation</h1>
+      <p class="lead">RCM ships as per-user installers for Windows, Linux and macOS. All of them can be built from any host operating system.</p>
+
+      <h2 id="build">Building the installers</h2>
+      <pre><code class="language-sh">cmake -S . -B build
+cmake --build build                                  # all installers, including All
+cmake --build build --target rcm_installer_Target    # a single package
+cmake --build build --target rcm_installer_All</code></pre>
+      <p>The results are written to <code>build/rcm_installers/</code>:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Platform</th><th>File</th></tr></thead>
+        <tbody>
+        <tr><td>Windows</td><td><code>RCM_&lt;ID&gt;_Setup.exe</code></td></tr>
+        <tr><td>Linux</td><td><code>RCM_&lt;ID&gt;_Setup.sh</code></td></tr>
+        <tr><td>macOS</td><td><code>RCM_&lt;ID&gt;_Setup.command</code></td></tr>
+        </tbody>
+      </table></div>
+      <p><code>&lt;ID&gt;</code> is the module name (<code>Target</code>, <code>CompilerOptions</code>, ...) or <code>All</code>.</p>
+
+      <h3>Targets</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Target</th><th>Builds</th></tr></thead>
+        <tbody>
+        <tr><td><code>rcm_installers</code></td><td>Every installer on every selected platform</td></tr>
+        <tr><td><code>rcm_installer_&lt;ID&gt;</code></td><td>One package on all selected platforms</td></tr>
+        <tr><td><code>rcm_installer_&lt;ID&gt;_windows</code> / <code>_linux</code> / <code>_macos</code></td><td>One package on one platform</td></tr>
+        <tr><td><code>rcm_installer_All</code></td><td>The automatically created package with all modules</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Windows installers on a non-Windows host</h3>
+      <p>The Windows installer is a small C program. Other hosts need a MinGW-w64 cross compiler. <code>x86_64-w64-mingw32-gcc</code> or <code>-clang</code> is found automatically. Any other compiler can be set explicitly:</p>
+      <pre><code class="language-sh">cmake -S . -B build -DRCM_INSTALLER_WINDOWS_CC="zig cc -target x86_64-windows-gnu"</code></pre>
+      <p>If no compiler is found, CMake prints a warning and skips the Windows installers. The others are still built.</p>
+
+      <h2 id="run">Running an installer</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Windows</th><th>Linux</th><th>macOS</th></tr></thead>
+        <tbody>
+        <tr><td>Start</td><td>Double-click the EXE</td><td><code>sh RCM_Target_Setup.sh</code></td><td>Double-click the <code>.command</code> file</td></tr>
+        <tr><td>Install directory</td><td><code>%LOCALAPPDATA%\RCM</code></td><td><code>${XDG_DATA_HOME:-~/.local/share}/RCM</code></td><td><code>~/Library/Application Support/RCM</code></td></tr>
+        <tr><td>Modules</td><td colspan="3"><code>&lt;install directory&gt;/cmake</code></td></tr>
+        <tr><td>CMake registration</td><td><code>HKCU\Software\Kitware\CMake\Packages\RCM</code></td><td colspan="2"><code>~/.cmake/packages/RCM/RCM</code></td></tr>
+        <tr><td>Options</td><td><code>--silent</code> (<code>/S</code>), <code>--uninstall</code>, <code>--help</code> (<code>/?</code>)</td><td colspan="2"><code>--silent</code>, <code>--uninstall</code>, <code>--help</code> (<code>-h</code>)</td></tr>
+        </tbody>
+      </table></div>
+      <p>Installing again updates the package. A module file is only rewritten when its content changed.</p>
+
+      <h2 id="use">Using RCM</h2>
+      <pre><code class="language-cmake">find_package(RCM REQUIRED)                          # all installed modules
+find_package(RCM REQUIRED COMPONENTS Target)        # only Target</code></pre>
+      <ul>
+        <li>Each component loads <code>RCM_&lt;Component&gt;.cmake</code> and sets <code>RCM_&lt;Component&gt;_FOUND</code>.</li>
+        <li>A required component that is not installed makes <code>find_package</code> fail with <code>RCM component '&lt;Name&gt;' is not installed.</code></li>
+        <li><code>RCM_CMAKE_DIR</code> contains the directory the modules were loaded from.</li>
+        <li><code>find_package</code> can be called repeatedly with different components.</li>
+      </ul>
+
+      <h2 id="uninstall">Uninstalling</h2>
+      <ul>
+        <li><strong>Windows:</strong> Settings → Apps → "REX-ME CMake Helpers - &lt;ID&gt;", or run <code>%LOCALAPPDATA%\RCM\uninstall_&lt;ID&gt;.exe</code>.</li>
+        <li><strong>Linux / macOS:</strong> run <code>uninstall_&lt;ID&gt;.sh</code> (<code>.command</code>) from the install directory, or the installer with <code>--uninstall</code>.</li>
+      </ul>
+      <p>Modules shared between packages are tracked by owner. A module file is removed together with the last package that installed it. Uninstalling <code>All</code> removes everything, including the registry entries and the install directory.</p>
+
+      <h2 id="options">Build options</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead>
+        <tbody>
+        <tr><td><code>RCM_INSTALLER_PLATFORMS</code></td><td><code>windows;linux;macos</code></td><td>Platforms to build installers for</td></tr>
+        <tr><td><code>RCM_INSTALLER_WINDOWS_CC</code></td><td>auto-detected</td><td>Cross compiler command for the Windows installer on non-Windows hosts</td></tr>
+        <tr><td><code>RCM_INSTALLER_OUTPUT_DIR</code></td><td><code>&lt;build&gt;/rcm_installers</code></td><td>Output directory</td></tr>
+        <tr><td><code>RCM_INSTALLER_NO_ALL</code></td><td>off</td><td>Skip the automatic <code>All</code> package</td></tr>
+        <tr><td><code>RCM_INSTALLER_ALL_VERSION</code></td><td><code>PROJECT_VERSION</code></td><td>Version of the <code>All</code> package</td></tr>
+        <tr><td><code>RCM_INSTALLER_ALL_DISPLAY_NAME</code></td><td><code>REX-ME CMake Helpers (All Modules)</code></td><td>Display name of the <code>All</code> package</td></tr>
+        <tr><td><code>RCM_VERSION_&lt;Name&gt;</code></td><td><code>PROJECT_VERSION</code></td><td>Version of a single module package</td></tr>
+        <tr><td><code>RCM_BUILD_TESTING</code></td><td>ON</td><td>Register the module tests with CTest</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2 id="notes">Notes</h2>
+      <ul>
+        <li>Only the file <code>RCM_&lt;Name&gt;.cmake</code> of a module is installed. Auxiliary files next to it are not shipped.</li>
+        <li>Modules cannot depend on other modules. Load all required components in the project.</li>
+        <li>The Windows installer is a GUI application, so <code>cmd</code> does not wait for it. Use <code>start /wait RCM_Target_Setup.exe --silent</code> in scripts. Redirecting output (<code>&gt; log.txt</code>) works.</li>
+        <li>The Windows executables are not code-signed, so SmartScreen may warn on first start.</li>
+        <li>Shell installers built on a Windows host do not carry the executable bit. Run them with <code>sh file</code> or <code>chmod +x</code>. For releases, build on Linux or macOS.</li>
+        <li>macOS may quarantine downloaded <code>.command</code> files: right-click → Open, or run <code>xattr -d com.apple.quarantine &lt;file&gt;</code>.</li>
+        <li>The registered package version is the one of the most recently installed package.</li>
+      </ul>
+
+    </article>
+  </main>
+  <script src="assets/nav.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

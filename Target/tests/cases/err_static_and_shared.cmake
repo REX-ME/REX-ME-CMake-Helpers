@@ -1,0 +1,1 @@
+rcmAddLibrary(foo STATIC SHARED SOURCES "${SRC}/lib.c")

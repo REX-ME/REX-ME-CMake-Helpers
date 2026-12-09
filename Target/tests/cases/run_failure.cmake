@@ -1,0 +1,1 @@
+rcmAddTest(always_fails SOURCES "${SRC}/test_fail.c")

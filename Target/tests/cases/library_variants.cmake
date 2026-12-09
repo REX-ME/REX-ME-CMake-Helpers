@@ -1,0 +1,11 @@
+rcmAddLibrary(static_default SOURCES "${SRC}/lib.c")
+rcmAddLibrary(static_linkage STATIC DEFINE_LINKAGE SOURCES "${SRC}/lib.c")
+rcmAddLibrary(shared_linkage SHARED DEFINE_LINKAGE SOURCES "${SRC}/lib.c")
+rcmAddLibrary(shared_plain SHARED SOURCES "${SRC}/lib.c")
+
+assertProperty(static_default TYPE STATIC_LIBRARY)
+assertProperty(static_default INTERFACE_COMPILE_DEFINITIONS "")
+assertProperty(static_linkage INTERFACE_COMPILE_DEFINITIONS _RCM_STATIC_)
+assertProperty(shared_linkage TYPE SHARED_LIBRARY)
+assertProperty(shared_linkage INTERFACE_COMPILE_DEFINITIONS _RCM_SHARED_)
+assertProperty(shared_plain INTERFACE_COMPILE_DEFINITIONS "")

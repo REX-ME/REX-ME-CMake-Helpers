@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Target · RCM</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/theme-init.js"></script>
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <nav class="sidebar" id="sidebar" aria-label="Documentation"></nav>
+  <div class="backdrop" id="backdrop"></div>
+  <main class="content">
+    <article class="doc">
+
+      <h1>Target</h1>
+      <p class="lead">Declarative functions for build profiles, object libraries, static and shared libraries, executables and CTest targets.</p>
+      <pre><code class="language-cmake">find_package(RCM REQUIRED COMPONENTS Target)</code></pre>
+
+      <h2 id="conventions">Conventions</h2>
+      <ul>
+        <li>The first argument is always the new target's name. It must not exist yet.</li>
+        <li>Unknown keywords fail with a "did you mean" suggestion, keywords without values fail as well.</li>
+        <li>Profiles named in <code>PROFILE</code> and <code>INHERIT</code> must exist when the function is called. Entries of <code>LINK</code> are not checked.</li>
+        <li><code>ALIAS</code> values must contain a namespace (<code>::</code>) and must not exist yet.</li>
+        <li><code>SOURCES</code> is required for everything except profiles. Relative paths are relative to the current source directory.</li>
+      </ul>
+
+      <h2 id="rcmConfigureProfile" class="fn">rcmConfigureProfile</h2>
+      <p>Defines a reusable build configuration as an <code>INTERFACE</code> library: include paths, definitions, link dependencies, compiler flags and linker flags.</p>
+      <pre><code class="language-cmake">rcmConfigureProfile(
+    &lt;name&gt;
+    [INHERIT &lt;baseProfile&gt;...]
+    [INCLUDE &lt;dir&gt;...]
+    [DEFINE &lt;definition&gt;...]
+    [LINK &lt;targetOrLibrary&gt;...]
+    [OPTIONS &lt;flag&gt;...]
+    [LINK_OPTIONS &lt;linkerFlag&gt;...]
+)</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Argument</th><th>Description</th></tr></thead>
+        <tbody>
+        <tr><td><code>INHERIT</code></td><td>Existing profiles whose settings are inherited.</td></tr>
+        <tr><td><code>INCLUDE</code></td><td>Include directories.</td></tr>
+        <tr><td><code>DEFINE</code></td><td>Preprocessor definitions.</td></tr>
+        <tr><td><code>LINK</code></td><td>Targets or libraries to link.</td></tr>
+        <tr><td><code>OPTIONS</code></td><td>Compile options.</td></tr>
+        <tr><td><code>LINK_OPTIONS</code></td><td>Linker options.</td></tr>
+        </tbody>
+      </table></div>
+      <pre><code class="language-cmake">rcmConfigureProfile(project_defaults
+    INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    DEFINE  PROJECT_FEATURE_X)
+
+rcmConfigureProfile(project_tests
+    INHERIT project_defaults
+    DEFINE  UNIT_TESTING)</code></pre>
+
+      <h2 id="rcmConfigureObject" class="fn">rcmConfigureObject</h2>
+      <p>Creates an <code>OBJECT</code> library that is compiled once and can be linked into any number of consumers.</p>
+      <pre><code class="language-cmake">rcmConfigureObject(
+    &lt;name&gt;
+    [ALIAS &lt;namespace::alias&gt;]
+    SOURCES &lt;file&gt;...
+    [PROFILE &lt;profileName&gt;...]
+    [INCLUDE &lt;dir&gt;...]
+    [LINK &lt;targetOrLibrary&gt;...]
+    [DEFINE &lt;definition&gt;...]
+    [OPTIONS &lt;flag&gt;...]
+)</code></pre>
+      <pre><code class="language-cmake">rcmConfigureObject(core_obj
+    ALIAS Core::obj
+    SOURCES src/core.c src/util.c
+    PROFILE project_defaults
+    INCLUDE include)
+
+rcmAddExecutable(tool SOURCES src/main.c LINK core_obj)</code></pre>
+
+      <h2 id="rcmAddLibrary" class="fn">rcmAddLibrary</h2>
+      <p>Creates a <code>STATIC</code> (default) or <code>SHARED</code> library.</p>
+      <pre><code class="language-cmake">rcmAddLibrary(
+    &lt;name&gt;
+    [DEFINE_LINKAGE]
+    [{STATIC | SHARED}]
+    [ALIAS &lt;namespace::alias&gt;]
+    SOURCES &lt;file&gt;...
+    [PROFILE &lt;profileName&gt;...]
+    [PUBLIC_INCLUDE &lt;dir&gt;...]
+    [INCLUDE &lt;dir&gt;...]
+    [DEFINE &lt;definition&gt;...]
+    [LINK &lt;targetOrLibrary&gt;...]
+    [OPTIONS &lt;flag&gt;...]
+    [LINK_OPTIONS &lt;linkerFlag&gt;...]
+)</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Argument</th><th>Description</th></tr></thead>
+        <tbody>
+        <tr><td><code>DEFINE_LINKAGE</code></td><td>Adds the public definition <code>_RCM_SHARED_</code> or <code>_RCM_STATIC_</code>, so headers can select the matching declaration style for the library and its consumers.</td></tr>
+        <tr><td><code>STATIC</code> / <code>SHARED</code></td><td>Library type. Specifying both is an error.</td></tr>
+        <tr><td><code>PUBLIC_INCLUDE</code></td><td>Include directories that consumers inherit.</td></tr>
+        <tr><td><code>INCLUDE</code></td><td>Include directories used only to build the library.</td></tr>
+        </tbody>
+      </table></div>
+      <pre><code class="language-cmake">rcmAddLibrary(mathlib SHARED DEFINE_LINKAGE
+    ALIAS Math::mathlib
+    SOURCES src/math.c
+    PUBLIC_INCLUDE include
+    PROFILE project_defaults)</code></pre>
+
+      <h2 id="rcmAddExecutable" class="fn">rcmAddExecutable</h2>
+      <p>Creates an executable.</p>
+      <pre><code class="language-cmake">rcmAddExecutable(
+    &lt;name&gt;
+    [ALIAS &lt;namespace::alias&gt;]
+    SOURCES &lt;file&gt;...
+    [PROFILE &lt;profileName&gt;...]
+    [INCLUDE &lt;dir&gt;...]
+    [DEFINE &lt;definition&gt;...]
+    [LINK &lt;targetOrLibrary&gt;...]
+    [OPTIONS &lt;flag&gt;...]
+    [LINK_OPTIONS &lt;linkerFlag&gt;...]
+)</code></pre>
+      <pre><code class="language-cmake">rcmAddExecutable(app ALIAS App::main SOURCES src/main.c LINK Math::mathlib)</code></pre>
+
+      <h2 id="rcmAddTest" class="fn">rcmAddTest</h2>
+      <p>Creates a test executable and registers it with CTest under the same name.</p>
+      <pre><code class="language-cmake">rcmAddTest(
+    &lt;name&gt;
+    SOURCES &lt;file&gt;...
+    [PROFILE &lt;profileName&gt;...]
+    [INCLUDE &lt;dir&gt;...]
+    [DEFINE &lt;definition&gt;...]
+    [LINK &lt;targetOrLibrary&gt;...]
+    [OPTIONS &lt;flag&gt;...]
+    [LINK_OPTIONS &lt;linkerFlag&gt;...]
+    [ARGS &lt;arg&gt;...]
+    [LABELS &lt;label&gt;...]
+    [WORKING_DIRECTORY &lt;dir&gt;]
+)</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Argument</th><th>Description</th></tr></thead>
+        <tbody>
+        <tr><td><code>ARGS</code></td><td>Command-line arguments passed to the test executable.</td></tr>
+        <tr><td><code>LABELS</code></td><td>CTest labels, usable with <code>ctest -L</code>.</td></tr>
+        <tr><td><code>WORKING_DIRECTORY</code></td><td>Working directory of the test run.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout warn">
+        <p><span class="callout-title">enable_testing()</span> must have been called (or <code>include(CTest)</code>), otherwise CMake silently ignores <code>add_test</code>.</p>
+      </div>
+      <pre><code class="language-cmake">enable_testing()
+rcmAddTest(math_test
+    SOURCES tests/math_test.c
+    LINK mathlib
+    ARGS --verbose
+    LABELS unit fast)</code></pre>
+
+      <h2 id="visibility">Visibility reference</h2>
+      <p>How each keyword is applied to the created target:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Keyword</th><th>Profile</th><th>Object</th><th>Library</th><th>Executable</th><th>Test</th></tr></thead>
+        <tbody>
+        <tr><td><code>INHERIT</code></td><td>INTERFACE</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+        <tr><td><code>PROFILE</code></td><td>–</td><td>PUBLIC</td><td>PRIVATE</td><td>PRIVATE</td><td>PRIVATE</td></tr>
+        <tr><td><code>LINK</code></td><td>INTERFACE</td><td>PUBLIC</td><td>PRIVATE</td><td>PRIVATE</td><td>PRIVATE</td></tr>
+        <tr><td><code>INCLUDE</code></td><td>INTERFACE</td><td>PUBLIC</td><td>PRIVATE</td><td>PRIVATE</td><td>PRIVATE</td></tr>
+        <tr><td><code>PUBLIC_INCLUDE</code></td><td>–</td><td>–</td><td>PUBLIC</td><td>–</td><td>–</td></tr>
+        <tr><td><code>DEFINE</code></td><td>INTERFACE</td><td>PUBLIC</td><td>PRIVATE</td><td>PRIVATE</td><td>PRIVATE</td></tr>
+        <tr><td><code>OPTIONS</code></td><td>INTERFACE</td><td>PRIVATE</td><td>PRIVATE</td><td>PRIVATE</td><td>PRIVATE</td></tr>
+        <tr><td><code>LINK_OPTIONS</code></td><td>INTERFACE</td><td>–</td><td>PRIVATE</td><td>PRIVATE</td><td>PRIVATE</td></tr>
+        </tbody>
+      </table></div>
+      <p>Because <code>PROFILE</code> is private for libraries, a profile's settings do not leak to the library's consumers. Use <code>PUBLIC_INCLUDE</code> for that.</p>
+
+      <h2 id="errors">Error handling</h2>
+      <p>All functions fail early and name the caller, so errors point at the right call:</p>
+      <pre><code class="language-text">CMake Error at .../RCM_Target.cmake:168 (message):
+  rcmAddLibrary(mathlib): Unknown arguments:
+
+    - 'SOURCE' (did you mean 'SOURCES'?)</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Situation</th><th>Message</th></tr></thead>
+        <tbody>
+        <tr><td>Name already used</td><td><code>Target '&lt;name&gt;' already exists.</code></td></tr>
+        <tr><td>Unknown keyword</td><td><code>Unknown arguments:</code> with a suggestion if one is close</td></tr>
+        <tr><td>Keyword without value</td><td><code>Missing values for keyword(s): ...</code></td></tr>
+        <tr><td>No sources</td><td><code>Argument 'SOURCES' must have at least one value!</code></td></tr>
+        <tr><td><code>STATIC</code> and <code>SHARED</code></td><td><code>Use 'STATIC' OR 'SHARED'</code></td></tr>
+        <tr><td>Alias without namespace</td><td><code>Alias '&lt;alias&gt;' does not match a namespace.</code></td></tr>
+        <tr><td>Unknown profile</td><td><code>Target '&lt;name&gt;' does not exist.</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h2 id="limitations">Known limitations</h2>
+      <ul>
+        <li>A typo <em>after</em> a multi-value keyword is not detected. In <code>SOURCES a.c INCLUDES dir</code>, <code>INCLUDES</code> is read as another source file, and CMake later reports <code>Cannot find source file: INCLUDES</code>. The suggestion mechanism only sees words that cannot belong to any keyword.</li>
+        <li><code>LINK</code> entries are passed on unchecked.</li>
+      </ul>
+
+    </article>
+  </main>
+  <script src="assets/nav.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+rcmAddLibrary(foo SOURCES "${SRC}/lib.c" INCLUDE)

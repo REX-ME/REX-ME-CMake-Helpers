@@ -1,0 +1,1 @@
+rcmAddExecutable(foo)

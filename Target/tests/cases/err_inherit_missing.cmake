@@ -1,0 +1,1 @@
+rcmConfigureProfile(p INHERIT nope)

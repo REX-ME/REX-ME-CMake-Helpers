@@ -1,0 +1,1 @@
+rcmGetCompilerOptions(out OPTIONS PIC FOR ICC)

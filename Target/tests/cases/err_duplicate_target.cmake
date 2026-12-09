@@ -1,0 +1,2 @@
+rcmConfigureProfile(dup)
+rcmConfigureProfile(dup)

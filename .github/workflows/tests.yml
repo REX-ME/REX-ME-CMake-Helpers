@@ -1,0 +1,23 @@
+name: Tests
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S - -B build -DRCM_INSTALLER_PLATFORMS="linux;macos"
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --no-tests=error -j "$(nproc)"

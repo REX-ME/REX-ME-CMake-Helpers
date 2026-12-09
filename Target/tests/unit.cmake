@@ -1,0 +1,42 @@
+include("${RCM_MODULE}")
+
+set(_failures "")
+
+macro(expectEqual actual expected label)
+    if(NOT "${actual}" STREQUAL "${expected}")
+        string(APPEND _failures "  ${label}: expected '${expected}', got '${actual}'\n")
+    endif()
+endmacro()
+
+macro(expectDistance first second expected)
+    __rcmDamerauLevenshteinMax2("${first}" "${second}" _distance)
+    expectEqual("${_distance}" "${expected}" "distance('${first}', '${second}')")
+endmacro()
+
+macro(expectSolve word words expected)
+    __rcmSolve("${word}" "${words}" _match)
+    expectEqual("${_match}" "${expected}" "solve('${word}')")
+endmacro()
+
+expectDistance("" "" 0)
+expectDistance("abc" "abc" 0)
+expectDistance("SOURCES" "SOURCE" 1)
+expectDistance("SOURCE" "SOURCES" 1)
+expectDistance("SOURCES" "SOURCAS" 1)
+expectDistance("SOURCES" "SOUCRES" 1)
+expectDistance("ab" "ba" 1)
+expectDistance("abc" "axx" 2)
+expectDistance("" "ab" 2)
+expectDistance("abc" "xyz" 999)
+expectDistance("a" "abcd" 999)
+
+expectSolve("SOURCES" "SOURCES;INCLUDE;LINK" "SOURCES")
+expectSolve("SOURCE" "SOURCES;INCLUDE;LINK" "SOURCES")
+expectSolve("SOURSES" "SOURCES;INCLUDE;LINK" "SOURCES")
+expectSolve("INCLUDES" "SOURCES;INCLUDE;LINK" "INCLUDE")
+expectSolve("LNIK" "SOURCES;INCLUDE;LINK" "LINK")
+expectSolve("COMPLETELY_DIFFERENT" "SOURCES;INCLUDE;LINK" "")
+
+if(NOT "${_failures}" STREQUAL "")
+    message(FATAL_ERROR "Unit test failures:\n${_failures}")
+endif()

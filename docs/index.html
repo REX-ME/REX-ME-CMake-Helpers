@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Overview · RCM</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/theme-init.js"></script>
+</head>
+<body>
+  <header class="topbar" id="topbar"></header>
+  <nav class="sidebar" id="sidebar" aria-label="Documentation"></nav>
+  <div class="backdrop" id="backdrop"></div>
+  <main class="content">
+    <article class="doc">
+
+      <div class="hero">
+        <span class="badge">CMake ≥ 3.20</span>
+        <h1>REX-ME CMake Helpers</h1>
+        <p class="lead">Small, declarative CMake modules for help. Install the ones you need once, then load them from any project with <code>find_package(RCM)</code>.</p>
+      </div>
+
+      <h2 id="quick-start">Quick start</h2>
+      <ol>
+        <li>
+          <p>Build the installers (works on any host):</p>
+          <pre><code class="language-sh">cmake -S . -B build
+cmake --build build</code></pre>
+        </li>
+        <li>
+          <p>Run an installer from <code>build/rcm_installers/</code>. <code>RCM_All_Setup</code> installs every module:</p>
+          <pre><code class="language-sh"># Windows:  RCM_All_Setup.exe
+# Linux:    sh RCM_All_Setup.sh
+# macOS:    RCM_All_Setup.command</code></pre>
+        </li>
+        <li>
+          <p>Use the helpers in any project:</p>
+          <pre><code class="language-cmake">cmake_minimum_required(VERSION 3.20)
+project(MyApp LANGUAGES C)
+
+find_package(RCM REQUIRED COMPONENTS Target CompilerOptions)
+
+rcmConfigureProfile(defaults DEFINE MY_APP_BUILD)
+rcmAddExecutable(app SOURCES main.c PROFILE defaults)
+rcmSetCompilerOptions(app OPTIONS WARN_STRICT OPT_BALANCED DEBUG_INFO)</code></pre>
+        </li>
+      </ol>
+
+      <h2 id="modules">Modules</h2>
+      <div class="cards">
+        <a class="card" href="target.html">
+          <h3>Target</h3>
+          <p>Profiles, object libraries, static/shared libraries, executables and CTest targets.</p>
+        </a>
+        <a class="card" href="compiler-options.html">
+          <h3>CompilerOptions</h3>
+          <p>Abstract option keywords such as <code>WARN_STRICT</code> resolved to GCC, Clang or MSVC flags, restricted to C/C++ sources.</p>
+        </a>
+      </div>
+
+      <h2 id="how-it-works">How it works</h2>
+      <ul>
+        <li>Every module is a single file <code>RCM_&lt;Name&gt;.cmake</code> in its own directory.</li>
+        <li>An installer copies the module into a per-user directory and registers it in CMake's user package registry. No administrator rights are needed.</li>
+        <li><code>find_package(RCM)</code> loads all installed modules, <code>find_package(RCM COMPONENTS &lt;Name&gt;...)</code> only the named ones.</li>
+        <li>One installer exists per module, plus <code>All</code> with everything. See <a href="installation.html">Installation</a>.</li>
+      </ul>
+
+    </article>
+  </main>
+  <script src="assets/nav.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>
