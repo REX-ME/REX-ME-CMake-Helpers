@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configure
-        run: cmake -S - -B build -DRCM_INSTALLER_PLATFORMS="linux;macos"
+        run: cmake -S . -B build -DRCM_INSTALLER_PLATFORMS="linux;macos"
 
       - name: Test
         run: ctest --test-dir build --output-on-failure --no-tests=error -j "$(nproc)"
