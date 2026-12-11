@@ -47,7 +47,19 @@ window.RCM_NAV = [
                     { title: 'Keywords', id: 'keywords' },
                     { title: 'Notes', id: 'notes' }
                 ]
-            }
+            },
+            {
+                title: 'BuildConfig',
+                href: 'build-config.html',
+                children: [
+                    { title: 'Overview', id: 'overview' },
+                    { title: 'Usage', id: 'usage' },
+                    { title: 'rcmGenerateBuildInfo', id: 'rcmGenerateBuildInfo' },
+                    { title: 'Generated macros', id: 'macros' },
+                    { title: 'Custom macros', id: 'custom' },
+                    { title: 'Notes', id: 'notes' }
+                ]
+            },
         ]
     },
     {

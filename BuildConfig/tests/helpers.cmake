@@ -1,0 +1,12 @@
+include("${CMAKE_CURRENT_LIST_DIR}/../RCM_BuildConfig.cmake")
+
+macro(setupCaseProject)
+    set(PROJECT_NAME "BuildConfigCase")
+    set(PROJECT_DESCRIPTION "Quoted \"text\" and a back\\slash")
+    set(PROJECT_VERSION "1.2.3.4")
+    set(PROJECT_VERSION_MAJOR 1)
+    set(PROJECT_VERSION_MINOR 2)
+    set(PROJECT_VERSION_PATCH 3)
+    set(PROJECT_VERSION_TWEAK 4)
+    set(CMAKE_C_STANDARD 11)
+endmacro()

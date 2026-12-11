@@ -8,8 +8,7 @@
 #error "profile definition did not propagate through PROFILE"
 #endif
 
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv) {
     if (argc != 3 || strcmp(argv[1], "alpha") != 0 || strcmp(argv[2], "beta") != 0) {
         return 2;
     }

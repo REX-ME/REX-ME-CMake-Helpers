@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 # No native compiler needed on Linux/macOS; RCMInstaller.cmake enables C when targeting Windows.
-project(RCMHelpers VERSION 1.0.0 LANGUAGES C)
+project(RCMHelpers VERSION 1.1.0 LANGUAGES C)
 
 include(installer/RCMInstaller.cmake)
 

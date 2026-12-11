@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>BuildConfig - RCM</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="assets/style.css">
+    <script src="assets/theme-init.js"></script>
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<nav class="sidebar" id="sidebar" aria-label="Documentation"></nav>
+<div class="backdrop" id="backdrop"></div>
+<main class="content">
+    <article class="doc">
+
+        <h1>BuildConfig</h1>
+        <p class="lead">Generates a C/C++ header with build information: project, version, build type, compiler, platform and custom values.</p>
+
+        <h2 id="overview">Overview</h2>
+        <p>The module provides <code>rcmGenerateBuildInfo</code>. It writes a header into the build directory and adds the directory to the include path of the given targets. The values are available as macros.</p>
+        <p>Install the module and load it as a component:</p>
+        <pre><code class="language-cmake">find_package(RCM COMPONENTS BuildConfig REQUIRED)</code></pre>
+
+        <h2 id="usage">Usage</h2>
+        <pre><code class="language-cmake">project(App VERSION 1.4.2 DESCRIPTION "Demo")
+find_package(RCM COMPONENTS BuildConfig REQUIRED)
+
+add_executable(app main.c)
+rcmGenerateBuildInfo(TARGETS app INCLUDE_TIMESTAMP
+    CUSTOM
+        FEATURE_X 1
+        GREETING "\"hello\"")</code></pre>
+        <pre><code class="language-c">#include &lt;rcm/buildInfo.h&gt;
+
+printf("%s %s (%s)\n", RCM_PROJECT_NAME, RCM_PROJECT_VERSION, RCM_BUILD_TYPE);</code></pre>
+        <p>The call must come after <code>project()</code>, because the <code>PROJECT_*</code> variables of the calling scope are used.</p>
+
+        <h2 id="rcmGenerateBuildInfo" class="fn">rcmGenerateBuildInfo</h2>
+        <pre><code class="language-cmake">rcmGenerateBuildInfo(TARGETS &lt;target&gt;...
+                     [PREFIX &lt;prefix&gt;]
+                     [DISABLE_RCM_PREFIX]
+                     [INCLUDE_TIMESTAMP]
+                     [INCLUDE &lt;header&gt;...]
+                     [CUSTOM_PREFIX &lt;prefix&gt;]
+                     [CUSTOM [PREFIX &lt;prefix&gt;] &lt;key&gt; &lt;value&gt; ...])</code></pre>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Argument</th><th>Description</th></tr></thead>
+            <tbody>
+            <tr><td><code>TARGETS</code></td><td>Required. Targets that receive the header (<code>PRIVATE</code>, <code>INTERFACE</code> for interface libraries). Aliases and imported targets are rejected.</td></tr>
+            <tr><td><code>PREFIX</code></td><td>Prefix of the generated macros. Default <code>RCM_</code>. Must be a valid C identifier prefix.</td></tr>
+            <tr><td><code>DISABLE_RCM_PREFIX</code></td><td>Header path is <code>&lt;buildInfo.h&gt;</code> instead of <code>&lt;rcm/buildInfo.h&gt;</code>.</td></tr>
+            <tr><td><code>INCLUDE_TIMESTAMP</code></td><td>Adds <code>BUILD_TIMESTAMP</code>, <code>BUILD_DATE</code> and <code>BUILD_TIME</code> (UTC).</td></tr>
+            <tr><td><code>INCLUDE</code></td><td>Headers included by the generated header. <code>"&lt;x.h&gt;"</code> and <code>"\"x.h\""</code> are used as given, a bare name becomes <code>#include "x.h"</code>.</td></tr>
+            <tr><td><code>CUSTOM_PREFIX</code></td><td>Default prefix of <code>CUSTOM</code> macros. Default <code>RCM_</code>, independent of <code>PREFIX</code>.</td></tr>
+            <tr><td><code>CUSTOM</code></td><td>Must be the last keyword. Entries are <code>&lt;key&gt; &lt;value&gt;</code> pairs.</td></tr>
+            </tbody></table></div>
+
+        <h2 id="macros">Generated macros</h2>
+        <p><code>P</code> stands for the prefix.</p>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Macro</th><th>Value</th></tr></thead>
+            <tbody>
+            <tr><td><code>P PROJECT_NAME</code>, <code>P PROJECT_DESCRIPTION</code>, <code>P PROJECT_VERSION</code></td><td>Strings from <code>project()</code>. Quotes and backslashes are escaped.</td></tr>
+            <tr><td><code>P VERSION_MAJOR</code>, <code>MINOR</code>, <code>PATCH</code>, <code>TWEAK</code></td><td>Numbers, <code>0</code> if not set.</td></tr>
+            <tr><td><code>P BUILD_TYPE</code></td><td>String. Empty if the generator has no build type set.</td></tr>
+            <tr><td><code>P IS_DEBUG</code></td><td><code>1</code> for <code>Debug</code>, otherwise <code>0</code>.</td></tr>
+            <tr><td><code>P IS_RELEASE</code></td><td><code>1</code> for <code>Release</code>, <code>RelWithDebInfo</code> and <code>MinSizeRel</code>, otherwise <code>0</code>.</td></tr>
+            <tr><td><code>P COMPILER_ID</code>, <code>P COMPILER_VERSION</code></td><td>Strings. The C compiler in C files, the C++ compiler in C++ files.</td></tr>
+            <tr><td><code>P C_STANDARD</code> (C only), <code>P CXX_STANDARD</code> (C++ only)</td><td><code>CMAKE_C_STANDARD</code> / <code>CMAKE_CXX_STANDARD</code>, <code>0</code> if not set.</td></tr>
+            <tr><td><code>P SYSTEM_NAME</code>, <code>P SYSTEM_PROCESSOR</code></td><td>Strings of the target system.</td></tr>
+            <tr><td><code>P POINTER_SIZE</code></td><td><code>sizeof(void*)</code> of the target as a number.</td></tr>
+            <tr><td><code>P BUILD_TIMESTAMP</code>, <code>BUILD_DATE</code>, <code>BUILD_TIME</code></td><td>Only with <code>INCLUDE_TIMESTAMP</code>. ISO 8601, <code>YYYY-MM-DD</code>, <code>HH:MM:SS</code>, all UTC.</td></tr>
+            </tbody></table></div>
+
+        <h2 id="custom">Custom macros</h2>
+        <p>Each entry after <code>CUSTOM</code> becomes <code>#define &lt;prefix&gt;&lt;key&gt; &lt;value&gt;</code>. The value is written verbatim, so strings need their own quotes.</p>
+        <pre><code class="language-cmake">rcmGenerateBuildInfo(TARGETS app CUSTOM_PREFIX APP_
+    CUSTOM
+        FEATURE_X 1                 # #define APP_FEATURE_X 1
+        GREETING "\"hello\""        # #define APP_GREETING "hello"
+        PREFIX LIB_ MODE 2          # #define LIB_MODE 2</code></pre>
+        <p>An inline <code>PREFIX</code> applies to the next entry only. A key named <code>PREFIX</code> is therefore not possible.</p>
+
+        <h2 id="notes">Notes</h2>
+        <div class="callout warn">
+            <p class="callout-title">Timestamp</p>
+            <p>The timestamp is taken when CMake configures, not when the target is built. Every reconfigure produces a new header and triggers a rebuild of the affected targets.</p>
+        </div>
+        <ul>
+            <li>The header lives in <code>&lt;build&gt;/_rcm_gen/&lt;hash&gt;/&lt;config&gt;/</code>. The hash depends on the content, the directory is <code>default</code> if no build type is set.</li>
+            <li>Empty arguments and values containing <code>;</code> are not supported.</li>
+            <li>A typo after a multi-value keyword (<code>TARGETS</code>, <code>INCLUDE</code>) is treated as another entry of that keyword. A wrong <code>TARGETS</code> entry is reported as unknown target, a wrong <code>INCLUDE</code> entry is not.</li>
+            <li>Contradicting or duplicate macro names from <code>CUSTOM</code> are not checked.</li>
+        </ul>
+
+    </article>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

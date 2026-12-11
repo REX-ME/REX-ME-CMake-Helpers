@@ -1,0 +1,1 @@
+rcmGenerateBuildInfo(INCLUDE_TIMESTAMP)

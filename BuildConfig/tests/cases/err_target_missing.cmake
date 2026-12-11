@@ -1,0 +1,1 @@
+rcmGenerateBuildInfo(TARGETS ghost)
