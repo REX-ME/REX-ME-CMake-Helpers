@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.20)
+project(RcmInstallerConsumer LANGUAGES C)
+enable_testing()
+
+if(RCM_TEST_COMPONENTS)
+    find_package(RCM REQUIRED COMPONENTS ${RCM_TEST_COMPONENTS})
+else()
+    find_package(RCM REQUIRED)
+endif()
+
+if(COMMAND rcmEmbedFiles)
+    add_executable(app main.c)
+    rcmEmbedFiles(TARGET app FILES hello.txt)
+    add_test(NAME app COMMAND app)
+endif()

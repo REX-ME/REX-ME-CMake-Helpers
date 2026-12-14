@@ -1,0 +1,64 @@
+name: Installers
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: macos-latest
+            platform: macos
+          - os: windows-latest
+            platform: windows
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DRCM_BUILD_TESTING=OFF "-DRCM_INSTALLER_PLATFORMS=${{ matrix.platform }}"
+
+      - name: Build installers
+        run: cmake --build build --target rcm_installers --config Release
+
+      - name: Test installers
+        run: >
+          cmake
+          -DINSTALLER_DIR=build/rcm_installers
+          -DCONSUMER_DIR=tests/Installer/Consumer
+          -DWORK_DIR=build/installer-test
+          -P tests/Installer/RunInstallerTest.cmake
+
+  cross-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MinGW-w64 cross compiler
+        run: |
+          sudo apt-get update
+          sudp apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+
+      - name: Build Windows installers
+        run: |
+          cmake -S . -B build -DRCM_BUILD_TESTING=OFF -DRCM_INSTALLER_PLATFORMS=windows
+          cmake --build build --target rcm_installers
+          test -f build/rcm_installers/RCM_All_Setup.exe

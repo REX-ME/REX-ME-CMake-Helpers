@@ -11,6 +11,7 @@ Requires CMake 3.20 or newer.
 | `Target`          | Wrappers for objects, libraries, executables, tests, profiles  |
 | `CompilerOptions` | `rcmGetCompilerOptions`, `rcmSetCompilerOptions`               |
 | `BuildConfig`     | `rcmGenerateBuildInfo`: generated header with build information |
+| `Embed`           | `rcmEmbedFiles`: embed files as byte arrays |
 
 ## Installation
 

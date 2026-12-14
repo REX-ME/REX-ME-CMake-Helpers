@@ -60,6 +60,17 @@ window.RCM_NAV = [
                     { title: 'Notes', id: 'notes' }
                 ]
             },
+            {
+                title: 'Embed',
+                href: 'embed.html',
+                children: [
+                    { title: 'Overview', id: 'overview' },
+                    { title: 'Usage', id: 'usage' },
+                    { title: 'rcmEmbedFiles', id: 'rcmEmbedFiles' },
+                    { title: 'Generated symbols', id: 'symbols' },
+                    { title: 'Notes', id: 'notes' }
+                ]
+            },
         ]
     },
     {

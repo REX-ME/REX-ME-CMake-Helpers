@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Embed · RCM</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="assets/style.css">
+    <script src="assets/theme-init.js"></script>
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<nav class="sidebar" id="sidebar" aria-label="Documentation"></nav>
+<div class="backdrop" id="backdrop"></div>
+<main class="content">
+    <article class="doc">
+        <h1>Embed</h1>
+        <p>Embeds files into a target as byte arrays. A generated header contains only <code>extern</code> declarations; the generated source file holds the data and is compiled into the target.</p>
+
+        <h2 id="overview">Overview</h2>
+        <p>The header is written at configure time. The data source is generated at build time and only rebuilt when an input file changes. Inputs may be produced by other custom commands.</p>
+
+        <h2 id="usage">Usage</h2>
+        <pre><code>find_package(RCM COMPONENTS Embed REQUIRED)
+
+add_executable(app main.c)
+rcmEmbedFiles(TARGET app FILES assets/logo.png)
+rcmEmbedFiles(TARGET app HEADER shaders.h NULL_TERMINATE
+    FILES shaders/main.vert shaders/main.frag AS fragment_shader)</code></pre>
+        <pre><code>#include "app_embedded.h"
+#include "shaders.h"
+
+fwrite(rcm_embed_logo_png, 1, rcm_embed_logo_png_size, out);
+puts((const char *)rcm_embed_main_vert);</code></pre>
+
+        <h2 id="rcmEmbedFiles" class="fn">rcmEmbedFiles</h2>
+        <pre><code>rcmEmbedFiles(TARGET &lt;target&gt;
+              FILES &lt;file&gt; [AS &lt;name&gt;] [&lt;file&gt; [AS &lt;name&gt;]]...
+              [PREFIX &lt;prefix&gt;] [HEADER &lt;path&gt;] [NULL_TERMINATE] [PUBLIC])</code></pre>
+        <ul>
+            <li><code>TARGET</code>: executable or library defined in the current directory (no alias or imported target).</li>
+            <li><code>FILES</code>: input files, relative to the current source directory. <code>AS</code> renames the file before it.</li>
+            <li><code>PREFIX</code>: symbol prefix, default <code>rcm_embed_</code>.</li>
+            <li><code>HEADER</code>: header path inside the generated include directory, default <code>&lt;target&gt;_embedded.h</code>.</li>
+            <li><code>NULL_TERMINATE</code>: appends a <code>\0</code> after each file; it is not counted in <code>_size</code>.</li>
+            <li><code>PUBLIC</code>: adds the include directory as <code>PUBLIC</code> instead of <code>PRIVATE</code>.</li>
+        </ul>
+
+        <h2 id="symbols">Generated symbols</h2>
+        <pre><code>extern const unsigned char rcm_embed_logo_png[];
+extern const size_t rcm_embed_logo_png_size;</code></pre>
+        <p>The name is the file name with every character outside <code>A-Za-z0-9_</code> replaced by <code>_</code>, unless <code>AS</code> is used. The header is usable from C and C++.</p>
+
+        <h2 id="notes">Notes</h2>
+        <ul>
+            <li>Changing the content of a file only needs a rebuild. Adding or removing files needs a reconfigure, which happens automatically when the CMake files change.</li>
+            <li>Symbols of linked targets must not clash: use <code>PREFIX</code> when two targets embed files with the same name.</li>
+            <li>The call must be made in the directory that defines the target. Use <code>HEADER</code> for several calls on one target.</li>
+            <li>Paths must not contain <code>;</code> or <code>|</code>. A file named <code>AS</code> must be written as <code>./AS</code>.</li>
+            <li>A typo after <code>FILES</code> is read as another file name and reported as a missing file.</li>
+            <li>Data is emitted as a hex array, which is meant for small to medium files (up to a few MB). With only C++ enabled, the source file is <code>.cpp</code>.</li>
+        </ul>
+    </article>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

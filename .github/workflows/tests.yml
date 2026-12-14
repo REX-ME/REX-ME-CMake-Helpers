@@ -21,3 +21,16 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure --no-tests=error -j "$(nproc)"
+
+  consume:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S tests/Consume -B build-consume "-DFETCHCONTENT_SOURCE_DIR_RCM=${{ github.workspace }}"
+
+      - name: Build and run
+        run: |
+          cmake --build build-consume
+          ctest --test-dir build-consume --output-on-failure --no-tests=error

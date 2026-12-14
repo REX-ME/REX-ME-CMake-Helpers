@@ -1,0 +1,10 @@
+set(RCM_EMBED_GENERATOR SCRIPT)
+include("${CMAKE_CURRENT_LIST_DIR}/../helpers.cmake")
+setupEmbedCase()
+
+add_executable(app "${SRC}/basic.c")
+rcmEmbedFiles(TARGET app FILES "${DATA}/a.txt" "${DATA}/b.txt")
+add_test(NAME run_basic COMMAND app)
+if(TARGET rcm_embed_tool)
+    message(FATAL_ERROR "The tool must not be built in SCRIPT mode")
+endif()

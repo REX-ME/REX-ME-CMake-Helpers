@@ -74,6 +74,36 @@ find_package(RCM REQUIRED COMPONENTS Target)        # only Target</code></pre>
         <li><code>find_package</code> can be called repeatedly with different components.</li>
       </ul>
 
+      <h2 id="no-installer">Without the installer</h2>
+      <p>Every module is a single, self-contained file, so the installer is optional. Load the file with <code>include()</code>; <code>find_package(RCM)</code> is not needed then.</p>
+
+      <h3>FetchContent</h3>
+      <pre><code class="language-cmake">include(FetchContent)
+FetchContent_Declare(rcm
+  GIT_REPOSITORY https://github.com/REX-ME/REX-ME-CMake-Helpers.git
+  GIT_TAG v1.2.0
+  GIT_SHALLOW TRUE
+  SOURCE_SUBDIR rcm_no_project)
+FetchContent_MakeAvailable(rcm)
+
+include("${rcm_SOURCE_DIR}/Embed/RCM_Embed.cmake")</code></pre>
+      <p>The repository root builds the installers. <code>SOURCE_SUBDIR</code> points to a directory without a <code>CMakeLists.txt</code>, so the repository is only downloaded and not added to your build.</p>
+
+      <h3>Download a single file</h3>
+      <pre><code class="language-cmake">set(rcmEmbedFile "${CMAKE_BINARY_DIR}/RCM_Embed.cmake")
+file(DOWNLOAD
+  https://raw.githubusercontent.com/REX-ME/REX-ME-CMake-Helpers/v1.2.0/Embed/RCM_Embed.cmake
+  "${rcmEmbedFile}"
+  EXPECTED_HASH SHA256=&lt;sha256 of the file&gt;)
+include("${rcmEmbedFile}")</code></pre>
+      <p>With <code>EXPECTED_HASH</code>, the file is only downloaded again when it is missing or its hash differs.</p>
+
+      <h3>Copy into your repository</h3>
+      <pre><code class="language-sh">wget -P cmake https://raw.githubusercontent.com/REX-ME/REX-ME-CMake-Helpers/v1.2.0/Target/RCM_Target.cmake</code></pre>
+      <pre><code class="language-cmake">list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(RCM_Target)</code></pre>
+      <p>The module path is only needed once. Modules that run helper scripts, like <code>Embed</code>, use their own file path, so they work from any location.</p>
+
       <h2 id="uninstall">Uninstalling</h2>
       <ul>
         <li><strong>Windows:</strong> Settings → Apps → "REX-ME CMake Helpers - &lt;ID&gt;", or run <code>%LOCALAPPDATA%\RCM\uninstall_&lt;ID&gt;.exe</code>.</li>

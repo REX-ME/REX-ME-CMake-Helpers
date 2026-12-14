@@ -1,0 +1,7 @@
+macro(setupEmbedCase)
+    set(DATA "${CMAKE_CURRENT_BINARY_DIR}/data")
+    file(WRITE "${DATA}/a.txt" "Hello, Embed!")
+    file(WRITE "${DATA}/b.txt" "second")
+    file(WRITE "${DATA}/empty.txt" "")
+    file(WRITE "${DATA}/sub/a.txt" "other")
+endmacro()
