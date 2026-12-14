@@ -1,0 +1,5 @@
+include("${CMAKE_CURRENT_LIST_DIR}/../helpers.cmake")
+setupEmbedCase()
+add_executable(app "${SRC}/main.c")
+add_executable(app_alias ALIAS app)
+rcmEmbedFiles(TARGET app_alias FILES "${DATA}/a.txt")
