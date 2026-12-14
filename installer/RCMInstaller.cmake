@@ -247,7 +247,7 @@ function(_rcmCreateInstallerTarget)
 
         string(CONFIGURE "${_RCM_SH_TEMPLATE}" _script @ONLY)
         set(_script_file "${_gen_dir}/${_exe_name}.${RCM_EXT}")
-        file(WRITE "${_script_file}" "${_script}${_shell_payload}")
+        file(WRITE "${_script_file}" "${_script}\n${_shell_payload}")
         file(CHMOD "${_script_file}" PERMISSIONS
             OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 
