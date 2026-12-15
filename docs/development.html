@@ -143,6 +143,7 @@ gh run list --branch feature-test --limit 5
 git push -u origin feature-&lt;name&gt;
 gh pr create --base main --head feature-&lt;name&gt; --fill</code></pre>
     <p><code>feature-test</code> is an integration branch for testing and never a release branch. Open the pull request from the feature branch, not from <code>feature-test</code>, since the latter may contain other unfinished work. A stale <code>feature-test</code> can be reset to <code>main</code> with <code>git reset --hard origin/main</code> and <code>git push --force-with-lease</code>.</p>
+    <p>Changes that only touch documentation (<code>docs/</code>, <code>*.md</code>) skip <code>feature-test</code> and go straight to a pull request, since CI does not check them.</p>
 
     <h2 id="releasing">Releasing</h2>
     <ol>
