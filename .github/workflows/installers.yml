@@ -57,6 +57,9 @@ jobs:
 
       - name: Install MinGW-w64 cross compiler
         run: |
+          # The runner image preconfigures the Microsoft package repository; we do not need it,
+          # and its failures abort "apt-get update".
+          sudo find /etc/apt/sources.list.d -iname '*microsoft*' -delete
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
 
