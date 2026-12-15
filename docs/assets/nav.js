@@ -83,8 +83,11 @@ window.RCM_NAV = [
                     { title: 'Repository layout', id: 'layout' },
                     { title: 'Adding a module', id: 'adding-a-module' },
                     { title: 'Test framework', id: 'test-api' },
+                    { title: 'Installer tests', id: 'installer-tests'},
                     { title: 'Running tests', id: 'running-tests' },
-                    { title: 'Continuous integration', id: 'ci' }
+                    { title: 'Continuous integration', id: 'ci' },
+                    { title: 'Contribution workflow', id: 'workflow'},
+                    { title: 'Releasing', id: 'releasing'}
                 ]
             }
         ]
