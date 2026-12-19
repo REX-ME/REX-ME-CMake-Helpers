@@ -7,10 +7,15 @@ permissions:
   contents: read
 
 jobs:
+  tools:
+    uses: ./.github/workflows/tools.yml
+
   build:
+    needs: tools
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/fetch-tools
 
       - name: Install MinGW-w64 cross compiler
         run: |

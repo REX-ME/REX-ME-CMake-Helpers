@@ -1,0 +1,50 @@
+cmake_minimum_required(VERSION 3.20)
+
+# One universal binary on macOS. Both must be set before project().
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
+    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
+endif()
+
+project(RCMTools LANGUAGES C)
+
+# <os>-<arch> as looked up by the modules in <module dir>/bin/.
+if(APPLE)
+    set(RCM_TOOLS_KEY "macos-universal")
+else()
+    if(CMAKE_C_COMPILER_ARCHITECTURE_ID)
+        set(_cpu "${CMAKE_C_COMPILER_ARCHITECTURE_ID}")
+    else()
+        set(_cpu "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
+    string(TOLOWER "${_cpu}" _cpu)
+    if(_cpu MATCHES "^(amd64|x86_64|x64)$")
+        set(_arch x64)
+    elseif(_cpu MATCHES "^(arm64|aarch64)$")
+        set(_arch arm64)
+    else()
+        message(FATAL_ERROR "RCMTools: unsupported architecture '${_cpu}'")
+    endif()
+    if(WIN32)
+        set(RCM_TOOLS_KEY "windows-${_arch}")
+    else()
+        set(RCM_TOOLS_KEY "linux-${_arch}")
+    endif()
+endif()
+message(STATUS "RCMTools: ${RCM_TOOLS_KEY}")
+
+# rcmAddTool(<module dir> <name> <source>...)
+# Installs to <prefix>/<module dir>/bin/<os>-<arch>; use the repository root as prefix to fill the checkout.
+function(rcmAddTool moduleDir name)
+    add_executable(${name} ${ARGN})
+    target_compile_definitions(${name} PRIVATE _CRT_SECURE_NO_WARNINGS)
+    if(MSVC)
+        # Static CRT: the binaries must run without a redistributable.
+        set_property(TARGET ${name} PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
+    elseif(UNIX AND NOT APPLE)
+        target_link_options(${name} PRIVATE -static)
+    endif()
+    install(TARGETS ${name} RUNTIME DESTINATION "${moduleDir}/bin/${RCM_TOOLS_KEY}")
+endfunction()
+
+rcmAddTool(Embed rcm_embed_tool "${CMAKE_CURRENT_SOURCE_DIR}/../Embed/src/rcm_embed_tool.c")
