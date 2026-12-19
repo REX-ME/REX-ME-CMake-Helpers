@@ -42,7 +42,7 @@ jobs:
       - uses: ./.github/actions/fetch-tools
 
       - name: Configure
-        run: cmake -S . -B build -DRCM_BUILD_TESTING=OFF "-DRCM_INSTALLER_PLATFORMS=${{ matrix.platform }}"
+        run: cmake -S . -B build -DRCM_BUILD_TESTING=OFF "-DRCM_INSTALLER_PLATFORMS=${{ matrix.platform }}" -DRCM_INSTALLER_REQUIRE_TOOLS=ON
 
       - name: Build installers
         run: cmake --build build --target rcm_installers --config Release
@@ -72,6 +72,6 @@ jobs:
 
       - name: Build Windows installers
         run: |
-          cmake -S . -B build -DRCM_BUILD_TESTING=OFF -DRCM_INSTALLER_PLATFORMS=windows
+          cmake -S . -B build -DRCM_BUILD_TESTING=OFF -DRCM_INSTALLER_PLATFORMS=windows -DRCM_INSTALLER_REQUIRE_TOOLS=ON
           cmake --build build --target rcm_installers
           test -f build/rcm_installers/RCM_All_Setup.exe

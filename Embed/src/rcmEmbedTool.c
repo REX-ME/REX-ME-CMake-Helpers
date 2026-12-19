@@ -11,7 +11,7 @@ static int writeArray(FILE *out, const char *path, const char *symbol, int termi
     FILE *in = fopen(path, "rb");
 
     if (in == NULL) {
-        fprintf(stderr, "rcm_embed_tool: cannot open '%s'\n", path);
+        fprintf(stderr, "rcmEmbedTool: cannot open '%s'\n", path);
         return 1;
     }
     fprintf(out, "const unsigned char %s[] = {\n", symbol);
@@ -30,7 +30,7 @@ static int writeArray(FILE *out, const char *path, const char *symbol, int termi
         total += count;
     }
     if (ferror(in)) {
-        fprintf(stderr, "rcm_embed_tool: cannot read '%s'\n", path);
+        fprintf(stderr, "rcmEmbedTool: cannot read '%s'\n", path);
         fclose(in);
         return 1;
     }
@@ -48,16 +48,16 @@ int main(int argc, char **argv) {
 
     /* Probe used by RCM_Embed.cmake to check that a prebuilt binary runs on this host. */
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
-        puts("rcm_embed_tool 1");
+        puts("rcmEmbedTool 1");
         return 0;
     }
     if (argc < 6 || (argc - 4) % 2 != 0) {
-        fputs("usage: rcm_embed_tool <output> <header> <0|1> (<file> <symbol>)...\n", stderr);
+        fputs("usage: rcmEmbedTool <output> <header> <0|1> (<file> <symbol>)...\n", stderr);
         return 2;
     }
     out = fopen(argv[1], "wb");
     if (out == NULL) {
-        fprintf(stderr, "rcm_embed_tool: cannot write '%s'\n", argv[1]);
+        fprintf(stderr, "rcmEmbedTool: cannot write '%s'\n", argv[1]);
         return 1;
     }
     fprintf(out, "#include \"%s\"\n\n", argv[2]);

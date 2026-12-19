@@ -47,4 +47,4 @@ function(rcmAddTool moduleDir name)
     install(TARGETS ${name} RUNTIME DESTINATION "${moduleDir}/bin/${RCM_TOOLS_KEY}")
 endfunction()
 
-rcmAddTool(Embed rcm_embed_tool "${CMAKE_CURRENT_SOURCE_DIR}/../Embed/src/rcm_embed_tool.c")
+rcmAddTool(Embed rcmEmbedTool "${CMAKE_CURRENT_SOURCE_DIR}/../Embed/src/rcmEmbedTool.c")

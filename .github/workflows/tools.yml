@@ -39,12 +39,12 @@ jobs:
 
       - name: Smoke test
         run: |
-          for f in out/Embed/bin/*/rcm_embed_tool*; do
+          for f in out/Embed/bin/*/rcmEmbedTool*; do
             echo "$f"
             "$f" --version
           done
           if [ "${{ matrix.name }}" = "macos-universal" ]; then
-            lipo -archs out/Embed/bin/macos-universal/rcm_embed_tool
+            lipo -archs out/Embed/bin/macos-universal/rcmEmbedTool
           fi
 
       # upload-artifact would drop the executable bit, so ship a tar.

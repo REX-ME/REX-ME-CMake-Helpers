@@ -33,7 +33,7 @@ endif()
 include_guard(GLOBAL)
 
 # Candidate directories below <module dir>/bin for this host, most specific first.
-function(__rcm_embed_hostDirs result)
+function(__rcmEmbedHostDirs result)
     string(TOLOWER "${CMAKE_HOST_SYSTEM_PROCESSOR}" _cpu)
     if(_cpu MATCHES "^(amd64|x86_64|x64)$")
         set(_arch x64)
@@ -58,8 +58,8 @@ function(__rcm_embed_hostDirs result)
     set(${result} "${_dirs}" PARENT_SCOPE)
 endfunction()
 
-# Returns the path of a working prebuilt rcm_embed_tool, or an empty string.
-function(__rcm_embed_findPrebuilt result)
+# Returns the path of a working prebuilt rcmEmbedTool, or an empty string.
+function(__rcmEmbedFindPrebuilt result)
     set(${result} "" PARENT_SCOPE)
 
     set(_explicit FALSE)
@@ -70,11 +70,11 @@ function(__rcm_embed_findPrebuilt result)
         set(_explicit TRUE)
         set(_candidates "${RCM_EMBED_TOOL}")
     else()
-        __rcm_embed_hostDirs(_dirs)
+        __rcmEmbedHostDirs(_dirs)
         set(_candidates "")
         foreach(_dir IN LISTS _dirs)
             list(APPEND _candidates
-                "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/bin/${_dir}/rcm_embed_tool${CMAKE_HOST_EXECUTABLE_SUFFIX}")
+                "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/bin/${_dir}/rcmEmbedTool${CMAKE_HOST_EXECUTABLE_SUFFIX}")
         endforeach()
     endif()
 
@@ -84,21 +84,21 @@ function(__rcm_embed_findPrebuilt result)
         endif()
         execute_process(COMMAND "${_candidate}" --version
             RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_QUIET)
-        if(_rc EQUAL 0 AND _out MATCHES "^rcm_embed_tool ")
+        if(_rc EQUAL 0 AND _out MATCHES "^rcmEmbedTool ")
             set(${result} "${_candidate}" PARENT_SCOPE)
             return()
         endif()
         if(_explicit)
-            message(FATAL_ERROR "rcmEmbedFiles(): RCM_EMBED_TOOL '${_candidate}' is not a working rcm_embed_tool.")
+            message(FATAL_ERROR "rcmEmbedFiles(): RCM_EMBED_TOOL '${_candidate}' is not a working rcmEmbedTool.")
         endif()
         message(STATUS "rcmEmbedFiles(): ignoring '${_candidate}' (does not run on this host)")
     endforeach()
 endfunction()
 
-# Prepares the target rcm_embed_tool (prebuilt binary or built from src/) and returns whether
+# Prepares the target rcmEmbedTool (prebuilt binary or built from src/) and returns whether
 # the tool can be used. Lookup order: RCM_EMBED_TOOL, <module dir>/bin/<os>-<arch>,
 # <module dir>/src built with the C compiler, otherwise the script generator.
-function(__rcm_embed_useTool result)
+function(__rcmEmbedUseTool result)
     set(_mode AUTO)
     if(DEFINED RCM_EMBED_GENERATOR)
         set(_mode "${RCM_EMBED_GENERATOR}")
@@ -111,26 +111,26 @@ function(__rcm_embed_useTool result)
     if(_mode STREQUAL "SCRIPT")
         return()
     endif()
-    if(TARGET rcm_embed_tool)
+    if(TARGET rcmEmbedTool)
         set(${result} TRUE PARENT_SCOPE)
         return()
     endif()
 
-    __rcm_embed_findPrebuilt(_prebuilt)
+    __rcmEmbedFindPrebuilt(_prebuilt)
     if(_prebuilt)
-        add_executable(rcm_embed_tool IMPORTED GLOBAL)
-        set_target_properties(rcm_embed_tool PROPERTIES IMPORTED_LOCATION "${_prebuilt}")
+        add_executable(rcmEmbedTool IMPORTED GLOBAL)
+        set_target_properties(rcmEmbedTool PROPERTIES IMPORTED_LOCATION "${_prebuilt}")
         set(${result} TRUE PARENT_SCOPE)
         return()
     endif()
 
     get_property(_languages GLOBAL PROPERTY ENABLED_LANGUAGES)
-    set(_source "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src/rcm_embed_tool.c")
+    set(_source "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/src/rcmEmbedTool.c")
     if(EXISTS "${_source}" AND "C" IN_LIST _languages
         AND (_mode STREQUAL "TOOL" OR NOT CMAKE_CROSSCOMPILING))
-        add_executable(rcm_embed_tool EXCLUDE_FROM_ALL "${_source}")
-        target_compile_definitions(rcm_embed_tool PRIVATE _CRT_SECURE_NO_WARNINGS)
-        set_target_properties(rcm_embed_tool PROPERTIES
+        add_executable(rcmEmbedTool EXCLUDE_FROM_ALL "${_source}")
+        target_compile_definitions(rcmEmbedTool PRIVATE _CRT_SECURE_NO_WARNINGS)
+        set_target_properties(rcmEmbedTool PROPERTIES
             RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/_rcm_gen/embed/bin")
         set(${result} TRUE PARENT_SCOPE)
         return()
@@ -140,7 +140,7 @@ function(__rcm_embed_useTool result)
         if(EXISTS "${_source}" AND NOT "C" IN_LIST _languages)
             message(FATAL_ERROR "rcmEmbedFiles(): RCM_EMBED_GENERATOR is TOOL, but the C language is not enabled.")
         endif()
-        message(FATAL_ERROR "rcmEmbedFiles(): RCM_EMBED_GENERATOR is TOOL, but no rcm_embed_tool is available (no binary in '${CMAKE_CURRENT_FUNCTION_LIST_DIR}/bin', no source, RCM_EMBED_TOOL not set).")
+        message(FATAL_ERROR "rcmEmbedFiles(): RCM_EMBED_GENERATOR is TOOL, but no rcmEmbedTool is available (no binary in '${CMAKE_CURRENT_FUNCTION_LIST_DIR}/bin', no source, RCM_EMBED_TOOL not set).")
     endif()
 endfunction()
 
@@ -258,7 +258,7 @@ function(rcmEmbedFiles)
     else()
         message(FATAL_ERROR "rcmEmbedFiles(): The C or CXX language must be enabled.")
     endif()
-    __rcm_embed_useTool(_useTool)
+    __rcmEmbedUseTool(_useTool)
 
     string(MD5 _hash "${CMAKE_CURRENT_BINARY_DIR}|${ARG_TARGET}|${_header}")
     string(SUBSTRING "${_hash}" 0 12 _id)
@@ -306,20 +306,20 @@ extern "C" {
         foreach(_file _symbol IN ZIP_LISTS _files _symbols)
             list(APPEND _pairs "${_file}" "${_symbol}")
         endforeach()
-        get_target_property(_toolImported rcm_embed_tool IMPORTED)
+        get_target_property(_toolImported rcmEmbedTool IMPORTED)
         if(_toolImported)
-            get_target_property(_toolDepends rcm_embed_tool IMPORTED_LOCATION)
+            get_target_property(_toolDepends rcmEmbedTool IMPORTED_LOCATION)
         else()
-            set(_toolDepends rcm_embed_tool)
+            set(_toolDepends rcmEmbedTool)
         endif()
         add_custom_command(
             OUTPUT "${_source}"
-            COMMAND rcm_embed_tool "${_source}" "${_headerName}" "${_terminate}" ${_pairs}
+            COMMAND rcmEmbedTool "${_source}" "${_headerName}" "${_terminate}" ${_pairs}
             DEPENDS ${_toolDepends} ${_files} "${_module}"
             COMMENT "Embedding files into ${_header}"
             VERBATIM)
         if(NOT _toolImported)
-            add_dependencies("${ARG_TARGET}" rcm_embed_tool)
+            add_dependencies("${ARG_TARGET}" rcmEmbedTool)
         endif()
     else()
         string(REPLACE ";" "|" _filesJoined "${_files}")

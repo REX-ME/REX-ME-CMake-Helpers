@@ -18,6 +18,7 @@
 #   RCM_INSTALLER_NO_ALL            ON -> do not create the All target
 #   RCM_INSTALLER_ALL_VERSION       version of the All package (default: PROJECT_VERSION)
 #   RCM_INSTALLER_ALL_DISPLAY_NAME  display name of the All package
+#   RCM_INSTALLER_REQUIRE_TOOLS     ON -> error if a module with src/ has no prebuilt tools for a platform
 #   RCM_INSTALLER_OUTPUT_DIR        output directory (default: <build>/rcm_installers)
 #
 # Module files must be named RCM_<Component>.cmake (component: A-Z a-z 0-9 _ -) and should
@@ -31,6 +32,7 @@ endif()
 
 set(RCM_INSTALLER_PLATFORMS "windows;linux;macos" CACHE STRING "RCM installer platforms to build")
 set(RCM_INSTALLER_WINDOWS_CC "" CACHE STRING "Cross compiler command for Windows installers")
+set(RCM_INSTALLER_REQUIRE_TOOLS OFF CACHE BOOL "Fail if prebuilt tools are missing for a platform")
 
 foreach(_p IN LISTS RCM_INSTALLER_PLATFORMS)
     if(NOT _p MATCHES "^(windows|linux|macos)$")
@@ -152,13 +154,78 @@ function(_rcmCArray symbol hex outArray outSize)
     set(${outSize} ${_size} PARENT_SCOPE)
 endfunction()
 
-# Payload section of the shell installer, located again by awk via the marker lines.
-function(_rcmShellSection name content out)
-    string(LENGTH "${content}" _len)
-    if(_len GREATER 0 AND NOT "${content}" MATCHES "\n$")
-        string(APPEND content "\n")
+# Prebuilt tools of a module for one platform: <module dir>/bin/<platform>-*/<file>, as absolute paths.
+function(_rcmFindTools moduleFile platform out)
+    cmake_path(GET moduleFile PARENT_PATH _dir)
+    cmake_path(GET moduleFile FILENAME _fname)
+    string(REGEX REPLACE "^RCM_(.+)\\.cmake$" "\\1" _comp "${_fname}")
+
+    file(GLOB _found CONFIGURE_DEPENDS "${_dir}/bin/${platform}-*/*")
+    set(_files "")
+    foreach(_path IN LISTS _found)
+        if(IS_DIRECTORY "${_path}")
+            continue()
+        endif()
+        cmake_path(RELATIVE_PATH _path BASE_DIRECTORY "${_dir}" OUTPUT_VARIABLE _rel)
+        # Restricted charset: the names end up unquoted in the shell installers.
+        if(NOT _rel MATCHES "^bin/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$")
+            message(FATAL_ERROR "RCM: unsupported tool path '${_rel}' in module '${_comp}' (allowed: A-Z a-z 0-9 _ - .)")
+        endif()
+        list(APPEND _files "${_path}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_path}")
+    endforeach()
+
+    if(NOT _files AND EXISTS "${_dir}/src")
+        if(RCM_INSTALLER_REQUIRE_TOOLS)
+            message(FATAL_ERROR "RCM: module '${_comp}' has no prebuilt tools for '${platform}' (expected ${_dir}/bin/${platform}-*/).")
+        endif()
+        get_property(_warned GLOBAL PROPERTY "_RCM_NO_TOOLS_${_comp}_${platform}")
+        if(NOT _warned)
+            set_property(GLOBAL PROPERTY "_RCM_NO_TOOLS_${_comp}_${platform}" TRUE)
+            message(WARNING "RCM: module '${_comp}' has no prebuilt tools for '${platform}'; the installer will not contain any.")
+        endif()
     endif()
-    set(${out} "#--RCM-BEGIN ${name}\n${content}#--RCM-END ${name}\n" PARENT_SCOPE)
+    set(${out} "${_files}" PARENT_SCOPE)
+endfunction()
+
+# A working rcmEmbedTool for this host. It converts the prebuilt tools into C arrays much faster
+# than the CMake regex path. Returns an empty string if there is none.
+function(_rcmFindHostEmbedTool out)
+    set(${out} "" PARENT_SCOPE)
+    string(TOLOWER "${CMAKE_HOST_SYSTEM_PROCESSOR}" _cpu)
+    if(_cpu MATCHES "^(amd64|x86_64|x64)$")
+        set(_arch x64)
+    elseif(_cpu MATCHES "^(arm64|aarch64)$")
+        set(_arch arm64)
+    else()
+        return()
+    endif()
+
+    if(CMAKE_HOST_WIN32)
+        set(_keys "windows-${_arch}")
+        if(_arch STREQUAL "arm64")
+            list(APPEND _keys windows-x64)   # runs emulated
+        endif()
+    elseif(CMAKE_HOST_APPLE)
+        set(_keys macos-universal)
+    else()
+        set(_keys "linux-${_arch}")
+    endif()
+
+    foreach(_key IN LISTS _keys)
+        set(_candidate "${_RCM_INSTALLER_DIR}/../Embed/bin/${_key}/rcmEmbedTool${CMAKE_HOST_EXECUTABLE_SUFFIX}")
+        if(NOT EXISTS "${_candidate}")
+            continue()
+        endif()
+        execute_process(COMMAND "${_candidate}" --version
+            RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_QUIET)
+        if(_rc EQUAL 0 AND _out MATCHES "^rcmEmbedTool ")
+            cmake_path(ABSOLUTE_PATH _candidate NORMALIZE)
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_candidate}")
+            set(${out} "${_candidate}" PARENT_SCOPE)
+            return()
+        endif()
+    endforeach()
 endfunction()
 
 function(_rcmCreateInstallerTarget)
@@ -178,7 +245,6 @@ function(_rcmCreateInstallerTarget)
 
     set(_module_files "")
     set(_entry_files "")
-    set(_shell_payload "")
     set(_c_data "")
     set(_c_modules "")
     set(_c_entries "")
@@ -187,31 +253,27 @@ function(_rcmCreateInstallerTarget)
     foreach(_file IN LISTS ARG_MODULES)
         cmake_path(GET _file FILENAME _fname)
         string(REGEX REPLACE "^RCM_(.+)\\.cmake$" "\\1" _comp "${_fname}")
-        file(READ "${_file}" _text)
         file(READ "${_file}" _hex HEX)
 
         _rcmCArray(rcm_data_${_index} "${_hex}" _array _size)
         string(APPEND _c_data "${_array}")
         string(APPEND _c_modules "    { \"${_comp}\", \"${_fname}\", rcm_data_${_index}, ${_size} },\n")
 
-        _rcmShellSection("${_fname}" "${_text}" _section)
-        string(APPEND _shell_payload "${_section}")
-
         list(APPEND _module_files "${_fname}")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_file}")
         math(EXPR _index "${_index} + 1")
     endforeach()
 
+    # Entry files are written to disk once: they go into the shell archives and into the C arrays.
+    file(MAKE_DIRECTORY "${_gen_dir}/entries")
     foreach(_name _var IN ZIP_LISTS _RCM_ENTRY_NAMES _RCM_ENTRY_VARS)
         string(REPLACE "@RCM_VERSION@" "${ARG_VERSION}" _text "${${_var}}")
+        file(WRITE "${_gen_dir}/entries/${_name}" "${_text}")
         string(HEX "${_text}" _hex)
 
         _rcmCArray(rcm_data_${_index} "${_hex}" _array _size)
         string(APPEND _c_data "${_array}")
         string(APPEND _c_entries "    { \"${_name}\", \"${_name}\", rcm_data_${_index}, ${_size} },\n")
-
-        _rcmShellSection("${_name}" "${_text}" _section)
-        string(APPEND _shell_payload "${_section}")
 
         list(APPEND _entry_files "${_name}")
         math(EXPR _index "${_index} + 1")
@@ -225,7 +287,7 @@ function(_rcmCreateInstallerTarget)
 
     set(_platform_targets "")
 
-    # ---- Linux / macOS: self-extracting shell script, no compiler involved ----
+    # ---- Linux / macOS: shell script followed by a tar.gz archive, no compiler involved ----
     set(RCM_PACKAGE_ID "${ARG_ID}")
     set(RCM_IS_ALL "${_is_all}")
     set(RCM_VERSION "${ARG_VERSION}")
@@ -245,9 +307,51 @@ function(_rcmCreateInstallerTarget)
             set(RCM_EXT "sh")
         endif()
 
+        # The staging directory is the archive content: cmake/<modules, entries, bin/<key>/<tools>>.
+        set(_stage "${_gen_dir}/stage_${_os}")
+        file(REMOVE_RECURSE "${_stage}")
+        file(MAKE_DIRECTORY "${_stage}/cmake")
+        file(COPY ${ARG_MODULES} DESTINATION "${_stage}/cmake")
+        foreach(_name IN LISTS _entry_files)
+            file(COPY "${_gen_dir}/entries/${_name}" DESTINATION "${_stage}/cmake")
+        endforeach()
+
+        set(_bin_entries "")
+        foreach(_file IN LISTS ARG_MODULES)
+            cmake_path(GET _file PARENT_PATH _dir)
+            cmake_path(GET _file FILENAME _fname)
+            string(REGEX REPLACE "^RCM_(.+)\\.cmake$" "\\1" _comp "${_fname}")
+            _rcmFindTools("${_file}" "${_os}" _tools)
+            foreach(_tool IN LISTS _tools)
+                cmake_path(RELATIVE_PATH _tool BASE_DIRECTORY "${_dir}" OUTPUT_VARIABLE _rel)
+                cmake_path(GET _rel PARENT_PATH _relDir)
+                file(COPY "${_tool}" DESTINATION "${_stage}/cmake/${_relDir}")
+                list(APPEND _bin_entries "${_comp}:${_rel}")
+            endforeach()
+        endforeach()
+        string(REPLACE ";" " " RCM_BIN_FILES "${_bin_entries}")
+
+        set(_archive "${_gen_dir}/payload_${_os}.tar.gz")
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}" -E tar czf "${_archive}" --format=gnutar cmake
+            WORKING_DIRECTORY "${_stage}"
+            RESULT_VARIABLE _rc ERROR_VARIABLE _err)
+        if(NOT _rc EQUAL 0)
+            message(FATAL_ERROR "RCM: could not create the ${_os} payload archive:\n${_err}")
+        endif()
+
+        # Head (script + marker line) and archive are concatenated byte-exact.
         string(CONFIGURE "${_RCM_SH_TEMPLATE}" _script @ONLY)
+        set(_head_file "${_gen_dir}/${_exe_name}.${RCM_EXT}.head")
         set(_script_file "${_gen_dir}/${_exe_name}.${RCM_EXT}")
-        file(WRITE "${_script_file}" "${_script}\n${_shell_payload}")
+        file(WRITE "${_head_file}" "${_script}\n__RCM_ARCHIVE__\n")
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}" -E cat "${_head_file}" "${_archive}"
+            OUTPUT_FILE "${_script_file}"
+            RESULT_VARIABLE _rc)
+        if(NOT _rc EQUAL 0)
+            message(FATAL_ERROR "RCM: could not assemble the ${_os} installer.")
+        endif()
         file(CHMOD "${_script_file}" PERMISSIONS
             OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 
@@ -266,6 +370,64 @@ function(_rcmCreateInstallerTarget)
         string(REPLACE "\\" "\\\\" _display_c "${_display_c}")
         string(REPLACE "\"" "\\\"" _display_c "${_display_c}")
 
+        # Prebuilt tools of all modules (windows-x64 and windows-arm64).
+        set(_tool_files "")
+        set(_tool_rels "")
+        set(_tool_comps "")
+        foreach(_file IN LISTS ARG_MODULES)
+            cmake_path(GET _file PARENT_PATH _dir)
+            cmake_path(GET _file FILENAME _fname)
+            string(REGEX REPLACE "^RCM_(.+)\\.cmake$" "\\1" _comp "${_fname}")
+            _rcmFindTools("${_file}" windows _found)
+            foreach(_tool IN LISTS _found)
+                cmake_path(RELATIVE_PATH _tool BASE_DIRECTORY "${_dir}" OUTPUT_VARIABLE _rel)
+                list(APPEND _tool_files "${_tool}")
+                list(APPEND _tool_rels "${_rel}")
+                list(APPEND _tool_comps "${_comp}")
+            endforeach()
+        endforeach()
+
+        set(_tools_source "")     # generated C file with the data (tool mode only)
+        set(_c_tool_include "")
+        set(_c_tools "")
+        set(_host_tool "")
+        if(_tool_files)
+            _rcmFindHostEmbedTool(_host_tool)
+            if(NOT _host_tool)
+                message(STATUS "RCM: no host rcmEmbedTool found, converting the Windows tools with CMake (slow).")
+            endif()
+        endif()
+
+        set(_ti 0)
+        set(_pairs "")
+        set(_decls "")
+        foreach(_tool _rel _comp IN ZIP_LISTS _tool_files _tool_rels _tool_comps)
+            file(SIZE "${_tool}" _sz)
+            string(APPEND _c_tools "    { \"${_comp}\", \"${_rel}\", rcm_tool_${_ti}, ${_sz} },\n")
+            if(_host_tool)
+                list(APPEND _pairs "${_tool}" "rcm_tool_${_ti}")
+                string(APPEND _decls
+                    "extern const unsigned char rcm_tool_${_ti}[];\nextern const size_t rcm_tool_${_ti}_size;\n")
+            else()
+                file(READ "${_tool}" _hex HEX)
+                _rcmCArray(rcm_tool_${_ti} "${_hex}" _array _unused)
+                string(APPEND _c_data "${_array}")
+            endif()
+            math(EXPR _ti "${_ti} + 1")
+        endforeach()
+
+        if(_host_tool)
+            file(WRITE "${_gen_dir}/rcm_tools_data.h" "#pragma once\n#include <stddef.h>\n\n${_decls}")
+            execute_process(
+                COMMAND "${_host_tool}" "${_gen_dir}/rcm_tools_data.c" "rcm_tools_data.h" 0 ${_pairs}
+                RESULT_VARIABLE _rc ERROR_VARIABLE _err)
+            if(NOT _rc EQUAL 0)
+                message(FATAL_ERROR "RCM: rcmEmbedTool failed while embedding the Windows tools:\n${_err}")
+            endif()
+            set(_tools_source "${_gen_dir}/rcm_tools_data.c")
+            set(_c_tool_include "#include \"rcm_tools_data.h\"\n")
+        endif()
+
         file(GENERATE OUTPUT "${_gen_dir}/rcm_bundle.h" CONTENT
             "// Generated by RCMInstaller.cmake - do not edit
 #pragma once
@@ -283,14 +445,20 @@ typedef struct {
     size_t               size;
 } RcmFile;
 
-${_c_data}static const RcmFile RCM_MODULES[] = {
+${_c_tool_include}${_c_data}static const RcmFile RCM_MODULES[] = {
 ${_c_modules}};
 
 static const RcmFile RCM_ENTRIES[] = {
 ${_c_entries}};
 
+// name = module, filename = path relative to the cmake directory (with '/'); the last entry is a sentinel.
+static const RcmFile RCM_TOOLS[] = {
+${_c_tools}    { NULL, NULL, NULL, 0 }
+};
+
 #define RCM_MODULE_COUNT (sizeof(RCM_MODULES) / sizeof(RCM_MODULES[0]))
 #define RCM_ENTRY_COUNT  (sizeof(RCM_ENTRIES) / sizeof(RCM_ENTRIES[0]))
+#define RCM_TOOL_COUNT   (sizeof(RCM_TOOLS) / sizeof(RCM_TOOLS[0]) - 1)
 ")
 
         set(_target "rcm_installer_${ARG_ID}_windows")
@@ -304,7 +472,7 @@ ${_c_entries}};
                 set(_msvc_like FALSE)
             endif()
 
-            set(_sources "${_source}")
+            set(_sources "${_source}" ${_tools_source})
 
             # MSVC-like linkers embed a default asInvoker manifest themselves; adding ours would
             # cause "duplicate resource: MANIFEST". MinGW embeds none, so we supply it via .rc.
@@ -344,9 +512,9 @@ ${_c_entries}};
                 OUTPUT "${_exe}"
                 COMMAND "${CMAKE_COMMAND}" -E make_directory "${_out_dir}"
                 COMMAND ${_RCM_WINDOWS_CC} -O2 -s -mwindows -static -Wall -Wextra
-                "-I${_gen_dir}" -o "${_exe}" "${_source}"
+                "-I${_gen_dir}" -o "${_exe}" "${_source}" ${_tools_source}
                 -ladvapi32 -lshell32 -luser32
-                DEPENDS "${_source}" "${_gen_dir}/rcm_bundle.h"
+                DEPENDS "${_source}" "${_gen_dir}/rcm_bundle.h" ${_tools_source}
                 COMMENT "Cross-compiling Windows installer: ${ARG_ID}"
                 VERBATIM)
             add_custom_target(${_target} DEPENDS "${_exe}")
