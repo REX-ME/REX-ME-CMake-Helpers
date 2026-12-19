@@ -71,6 +71,16 @@ window.RCM_NAV = [
                     { title: 'Notes', id: 'notes' }
                 ]
             },
+            {
+                title: 'GitGet',
+                href: 'gitget.html',
+                children: [
+                    { title: 'Overview', id: 'overview' },
+                    { title: 'Usage', id: 'usage' },
+                    { title: 'rcmGitRepoGet', id: 'rcmGitRepoGet' },
+                    { title: 'Notes', id: 'notes' }
+                ]
+            },
         ]
     },
     {
