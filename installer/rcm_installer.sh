@@ -74,14 +74,14 @@ initPaths() {
 installTools() {
     toolsChanged=0
     for rel in $(binFilesOf "$1"); do
-        source="$tmp/cmake/$rel"
-        target="$CMAKE_DIR/$rel"
-        [ -f "$source" ] || die "The installer is damaged (missing $rel)."
-        if [ -f "$target" ] && cmp -s "$source" "$target"; then
+        toolSource="$tmp/cmake/$rel"
+        toolTarget="$CMAKE_DIR/$rel"
+        [ -f "$toolSource" ] || die "The installer is damaged (missing $rel)."
+        if [ -f "$toolTarget" ] && cmp -s "$toolSource" "$toolTarget"; then
             continue
         fi
-        mkdir -p "$(dirname "$target")" || die "Could not create directory for: $target"
-        installFile "$source" "$target" 755 || die "Failed to write: $target"
+        mkdir -p "$(dirname "$toolTarget")" || die "Could not create directory for: $toolTarget"
+        installFile "$toolSource" "$toolTarget" 755 || die "Failed to write: $toolTarget"
         toolsChanged=1
     done
 }
