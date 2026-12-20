@@ -15,6 +15,54 @@ include_guard(GLOBAL)
 cmake_minimum_required(VERSION 3.20 FATAL_ERROR)
 include(FetchContent)
 
+# Sets <out> to the commit the remote ref <ref> points to (empty if unknown or unreachable).
+# Annotated tags are peeled, so the result is comparable with `git rev-parse HEAD`.
+function(__rcmGitGetRemoteHash out dir git ref)
+    set(${out} "" PARENT_SCOPE)
+
+    # A full commit hash needs no lookup
+    string(LENGTH "${ref}" len)
+    if((len EQUAL 40 OR len EQUAL 64) AND ref MATCHES "^[0-9a-f]+$")
+        set(${out} "${ref}" PARENT_SCOPE)
+        return()
+    endif()
+
+    execute_process(
+        COMMAND "${git}" ls-remote --exit-code origin "refs/tags/${ref}^{}" "refs/tags/${ref}" "refs/heads/${ref}"
+        WORKING_DIRECTORY "${dir}"
+        TIMEOUT 10
+        RESULT_VARIABLE rc
+        OUTPUT_VARIABLE info
+        ERROR_QUIET
+    )
+    if(NOT rc EQUAL 0 OR NOT info)
+        return()
+    endif()
+
+    set(peeled "")
+    set(tag "")
+    set(head "")
+    string(REPLACE "\n" ";" lines "${info}")
+    foreach(line IN LISTS lines)
+        if(line MATCHES "^([0-9a-f]+)[ \t]+refs/tags/.*\\^\\{\\}$")
+            set(peeled "${CMAKE_MATCH_1}")
+        elseif(line MATCHES "^([0-9a-f]+)[ \t]+refs/tags/")
+            set(tag "${CMAKE_MATCH_1}")
+        elseif(line MATCHES "^([0-9a-f]+)[ \t]+refs/heads/")
+            set(head "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+
+    # Tags win over branches, like in `git checkout <name>`
+    if(peeled)
+        set(${out} "${peeled}" PARENT_SCOPE)
+    elseif(tag)
+        set(${out} "${tag}" PARENT_SCOPE)
+    else()
+        set(${out} "${head}" PARENT_SCOPE)
+    endif()
+endfunction()
+
 #[[
 Fetches a Git repository into a local directory, updates it if the remote ref changed, and adds it to the build.
 rcmGitRepoGet(
@@ -87,18 +135,9 @@ macro(rcmGitRepoGet name)
                 OUTPUT_STRIP_TRAILING_WHITESPACE
                 ERROR_QUIET
             )
-            execute_process(
-                COMMAND "${GIT_EXECUTABLE}" ls-remote --exit-code origin "${_TAG}"
-                WORKING_DIRECTORY "${_TARGET_DIR}"
-                TIMEOUT 10
-                RESULT_VARIABLE _NET_STATUS
-                OUTPUT_VARIABLE _REMOTE_INFO
-                OUTPUT_STRIP_TRAILING_WHITESPACE
-                ERROR_QUIET
-            )
+            __rcmGitGetRemoteHash(_REMOTE_HASH "${_TARGET_DIR}" "${GIT_EXECUTABLE}" "${_TAG}")
 
-            if(_NET_STATUS EQUAL 0 AND _REMOTE_INFO)
-                string(SUBSTRING "${_REMOTE_INFO}" 0 40 _REMOTE_HASH)
+            if(_REMOTE_HASH)
                 if(NOT "${_LOCAL_HASH}" STREQUAL "${_REMOTE_HASH}")
                     execute_process(
                         COMMAND "${GIT_EXECUTABLE}" status --porcelain
@@ -112,7 +151,7 @@ macro(rcmGitRepoGet name)
                     else()
                         message(STATUS "rcmGitRepoGet(${name}): Remote ref '${_TAG}' updated, re-fetching...")
                         file(REMOVE_RECURSE "${_TARGET_DIR}")
-                        file(REMOVE_RECURSE "${CMAKE_CURRENT_BINARY_DIR}/_deps/${name}-subbuild")
+                        file(REMOVE_RECURSE "${CMAKE_BINARY_DIR}/_deps/${name}-subbuild")
                     endif()
                 endif()
             endif()
@@ -128,7 +167,7 @@ macro(rcmGitRepoGet name)
             )
             FetchContent_MakeAvailable(${name})
         else()
-            add_subdirectory("${_TARGET_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/_deps/${name}-build")
+            add_subdirectory("${_TARGET_DIR}" "${CMAKE_BINARY_DIR}/_deps/${name}-build")
         endif()
 
         if(_ARG_GIT)

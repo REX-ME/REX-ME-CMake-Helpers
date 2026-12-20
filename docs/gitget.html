@@ -55,6 +55,7 @@ target_link_libraries(app PRIVATE lift)</code></pre>
       <li>If the remote ref updated while the local directory contains uncommitted or untracked changes (checked via <code>git status --porcelain</code>), re-fetching is skipped with a warning to prevent data loss.</li>
       <li>Remote checks use a 10-second timeout; if offline or unreachable, the existing local checkout is used without failing configuration.</li>
       <li>When using the default destination, add <code>third-party/</code> to your <code>.gitignore</code> so fetched dependencies are not committed to your repository.</li>
+      <li>The destination directory is managed by this module. If the remote ref moved and the working tree is clean, the directory is deleted and cloned again. Commits made inside it and ignored files (for example build output) are lost. Use a separate clone for development.</li>
     </ul>
   </article>
 </main>
