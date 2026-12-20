@@ -2,3 +2,4 @@
 *.idea
 !BuildConfig
 /*/bin/
+tests/CaseProject/third-party
