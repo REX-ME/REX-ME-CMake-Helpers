@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>GitGet · RCM</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+  <script src="assets/theme-init.js"></script>
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<nav class="sidebar" id="sidebar" aria-label="Documentation"></nav>
+<div class="backdrop" id="backdrop"></div>
+<main class="content">
+  <article class="doc">
+    <h1>GitGet</h1>
+    <p>Fetches external Git repositories into a local directory via <code>FetchContent</code>, tracks upstream updates automatically, and integrates them into the CMake build.</p>
+
+    <h2 id="overview">Overview</h2>
+    <p>On the first configure run, the repository is cloned into the destination directory and populated via <code>FetchContent_MakeAvailable</code>. On subsequent runs, CMake compares the local <code>HEAD</code> against the remote ref with a short network timeout. If the remote ref moved, clean working trees are automatically re-fetched; offline builds fall back seamlessly to the existing local copy.</p>
+
+    <h2 id="usage">Usage</h2>
+    <pre><code>find_package(RCM COMPONENTS GitGet REQUIRED)
+
+rcmGitRepoGet(lift
+    REPO https://github.com
+    TAG stable
+    SHALLOW)
+
+add_executable(app main.c)
+target_link_libraries(app PRIVATE lift)</code></pre>
+
+    <h2 id="rcmGitRepoGet" class="fn">rcmGitRepoGet</h2>
+    <pre><code>rcmGitRepoGet(&lt;name&gt;
+              REPO &lt;url&gt;
+              [TAG &lt;branchOrTag&gt;]
+              [SHALLOW]
+              [TO &lt;dir&gt;]
+              [GIT &lt;gitPath&gt;])</code></pre>
+    <ul>
+      <li><code>&lt;name&gt;</code>: unique dependency identifier passed to <code>FetchContent</code>.</li>
+      <li><code>REPO</code>: Git repository URL or local path (required).</li>
+      <li><code>TAG</code>: branch, tag, or commit hash to checkout, default <code>master</code>.</li>
+      <li><code>SHALLOW</code>: performs a shallow clone (<code>--depth 1</code>) without full commit history.</li>
+      <li><code>TO</code>: destination directory, default <code>${PROJECT_SOURCE_DIR}/third-party/&lt;name&gt;</code>.</li>
+      <li><code>GIT</code>: path to a custom Git executable. Temporarily overrides <code>GIT_EXECUTABLE</code> and restores its previous cache state afterwards.</li>
+    </ul>
+
+    <h2 id="notes">Notes</h2>
+    <ul>
+      <li>Implemented as a <code>macro</code> so variables defined by the fetched repository remain visible in the calling scope, just like a direct <code>add_subdirectory</code> call.</li>
+      <li>Duplicate calls with the same <code>&lt;name&gt;</code> within a single configure run emit a warning and are skipped.</li>
+      <li>If the remote ref updated while the local directory contains uncommitted or untracked changes (checked via <code>git status --porcelain</code>), re-fetching is skipped with a warning to prevent data loss.</li>
+      <li>Remote checks use a 10-second timeout; if offline or unreachable, the existing local checkout is used without failing configuration.</li>
+      <li>When using the default destination, add <code>third-party/</code> to your <code>.gitignore</code> so fetched dependencies are not committed to your repository.</li>
+    </ul>
+  </article>
+</main>
+<script src="assets/nav.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

@@ -14,6 +14,7 @@ Requires CMake 3.20 or newer.
 | `CompilerOptions` | `rcmGetCompilerOptions`, `rcmSetCompilerOptions`                 |
 | `BuildConfig`     | `rcmGenerateBuildInfo`: generated header with build information  |
 | `Embed`           | `rcmEmbedFiles`: embed files as byte arrays                      |
+| `GitGet`          | `rcmGitRepoGet`: fetch, update, and integrate external Git repositories |
 
 ## Installation
 
