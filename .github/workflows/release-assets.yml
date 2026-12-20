@@ -7,10 +7,15 @@ permissions:
   contents: read
 
 jobs:
+  tools:
+    uses: ./.github/workflows/tools.yml
+
   build:
+    needs: tools
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/fetch-tools
 
       - name: Install MinGW-w64 cross compiler
         run: |
@@ -18,7 +23,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
 
       - name: Configure
-        run: cmake -S . -B build -DRCM_BUILD_TESTING=OFF
+        run: cmake -S . -B build -DRCM_BUILD_TESTING=OFF -DRCM_INSTALLER_REQUIRE_TOOLS=ON
 
       - name: Build installers
         run: cmake --build build --target rcm_installers

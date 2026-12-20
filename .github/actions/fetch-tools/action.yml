@@ -1,0 +1,17 @@
+name: Fetch prebuilt tools
+description: Unpacks the artifacts of tools.yml into the checkout (<Module>/bin/<os>-<arch>).
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: tools-*
+        path: _tools
+        merge-multiple: true
+
+    - shell: bash
+      run: |
+        set -euo pipefail
+        for f in _tools/*.tar; do tar -xf "$f"; done
+        find . -path '*/bin/*' -type f -not -path './.git/*' | sort

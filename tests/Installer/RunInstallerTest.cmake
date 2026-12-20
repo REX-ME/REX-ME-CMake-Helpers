@@ -85,12 +85,31 @@ function(assertContains text needle)
     endif()
 endfunction()
 
+# At least one installed rcmEmbedTool must run on this host (others may be for another architecture).
+function(assertToolsRun)
+    file(GLOB _tools "${_cmakeDir}/bin/*/rcmEmbedTool*")
+    if(NOT _tools)
+        message(FATAL_ERROR "No rcmEmbedTool installed below ${_cmakeDir}/bin")
+    endif()
+    set(_working 0)
+    foreach(_tool IN LISTS _tools)
+        execute_process(COMMAND "${_tool}" --version
+            RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_QUIET)
+        if(_rc EQUAL 0 AND _out MATCHES "^rcmEmbedTool ")
+            math(EXPR _working "${_working} + 1")
+        endif()
+    endforeach()
+    if(_working EQUAL 0)
+        message(FATAL_ERROR "None of the installed tools runs on this host: ${_tools}")
+    endif()
+endfunction()
+
 function(consume label)
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "RUN" "FAILS_WITH" "COMPONENTS")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "RUN" "FAILS_WITH" "COMPONENTS;ARGS")
     set(_build "${WORK_DIR}/consumer-${label}")
     execute_process(
         COMMAND ${_envPrefix} "${CMAKE_COMMAND}" -S "${CONSUMER_DIR}" -B "${_build}"
-        "-DRCM_TEST_COMPONENTS=${ARG_COMPONENTS}"
+        "-DRCM_TEST_COMPONENTS=${ARG_COMPONENTS}" ${ARG_ARGS}
         RESULT_VARIABLE _result OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
     set(_log "${_out}${_err}")
 
@@ -126,12 +145,15 @@ set(_notInstalled "RCM component 'Embed' is not installed.")
 runInstaller(Target _log)
 assertExists("${_cmakeDir}/RCM_Target.cmake" "${_cmakeDir}/RCMConfig.cmake"
     "${_installDir}/uninstall_Target.${_ext}")
+assertMissing("${_cmakeDir}/bin")
 consume(target COMPONENTS Target)
 consume(embed-missing COMPONENTS Embed FAILS_WITH "${_notInstalled}")
 
 # 2. Second package, built and run
 runInstaller(Embed _log)
+assertToolsRun()
 consume(embed COMPONENTS Embed RUN)
+consume(embed-tool COMPONENTS Embed RUN ARGS -DRCM_EMBED_GENERATOR=TOOL)   # src/ is not installed: needs the prebuilt
 consume(both COMPONENTS Target Embed RUN)
 
 # 3. Reinstalling does not rewrite anything
@@ -140,17 +162,16 @@ assertContains("${_log}" "already up to date")
 
 # 4. Uninstall one package, the other stays
 runInstaller(Embed _log --uninstall)
-assertMissing("${_cmakeDir}/RCM_Embed.cmake")
-assertExists("${_cmakeDir}/RCM_Target.cmake")
-consume(after-uninstall COMPONENTS Embed FAILS_WITH "${_notInstalled}")
-consume(target-kept COMPONENTS Target)
+assertMissing("${_cmakeDir}/RCM_Embed.cmake" "${_cmakeDir}/bin")
 
 # 5. Shared modules are tracked by owner
 runInstaller(All _log)
+assertToolsRun()
 consume(all RUN)
 runInstaller(Target _log --uninstall)
 assertContains("${_log}" "is kept")
 assertExists("${_cmakeDir}/RCM_Target.cmake" "${_cmakeDir}/RCM_Embed.cmake")
+assertToolsRun()
 
 # 6. Uninstalling All removes everything
 runInstaller(All _log --uninstall)

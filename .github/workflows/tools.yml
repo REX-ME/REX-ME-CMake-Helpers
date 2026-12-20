@@ -1,0 +1,57 @@
+name: Tools
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: tools (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64,       os: ubuntu-22.04,     args: "" }
+          - { name: linux-arm64,     os: ubuntu-22.04-arm, args: "" }
+          - { name: windows-x64,     os: windows-latest,   args: "-A x64" }
+          - { name: windows-arm64,   os: windows-11-arm,   args: "-A ARM64" }
+          - { name: macos-universal, os: macos-15-intel,   args: "" }
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S tools -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.args }}
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Install
+        run: cmake --install build --config Release --prefix out
+
+      - name: Smoke test
+        run: |
+          for f in out/Embed/bin/*/rcmEmbedTool*; do
+            echo "$f"
+            "$f" --version
+          done
+          if [ "${{ matrix.name }}" = "macos-universal" ]; then
+            lipo -archs out/Embed/bin/macos-universal/rcmEmbedTool
+          fi
+
+      # upload-artifact would drop the executable bit, so ship a tar.
+      - run: tar -C out -cf tools-${{ matrix.name }}.tar .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tools-${{ matrix.name }}
+          path: tools-${{ matrix.name }}.tar
+          if-no-files-found: error

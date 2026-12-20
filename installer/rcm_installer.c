@@ -280,6 +280,64 @@ static bool EntryPath(const Context* c, size_t i, wchar_t* path, size_t cap) {
     return Utf8ToWide(RCM_ENTRIES[i].filename, file, ARRAYSIZE(file)) && PathJoin(path, cap, c->cmakeDir, file);
 }
 
+/* Prebuilt tools of a module live in <cmakeDir>\bin\<os>-<arch>\; RCM_TOOLS stores them with '/' separators. */
+static bool toolPath(const Context* c, size_t i, wchar_t* out, size_t cap) {
+    wchar_t rel[MAX_PATH];
+    if (!Utf8ToWide(RCM_TOOLS[i].filename, rel, ARRAYSIZE(rel))) return false;
+    for (wchar_t* p = rel; *p; p++) {
+        if (*p == L'/') *p = L'\\';
+    }
+    return PathJoin(out, cap, c->cmakeDir, rel);
+}
+
+static bool toolBelongsTo(size_t i, const wchar_t* moduleName) {
+    wchar_t owner[128];
+    return Utf8ToWide(RCM_TOOLS[i].name, owner, ARRAYSIZE(owner)) && wcscmp(owner, moduleName) == 0;
+}
+
+/* Returns false on error (already reported); sets *changed if a file was written. */
+static bool installTools(const Context* c, const wchar_t* moduleName, bool silent, bool* changed) {
+    for (size_t i = 0; i < RCM_TOOL_COUNT; i++) {
+        if (!toolBelongsTo(i, moduleName)) continue;
+
+        wchar_t path[MAX_PATH], dir[MAX_PATH];
+        if (!toolPath(c, i, path, ARRAYSIZE(path))) {
+            Notify(silent, c->displayName, MB_ICONERROR, L"Invalid tool path in package (index %u).", (unsigned)i);
+            return false;
+        }
+        if (FileHasContent(path, RCM_TOOLS[i].data, RCM_TOOLS[i].size)) continue;
+
+        StringCchCopyW(dir, ARRAYSIZE(dir), path);
+        wchar_t* slash = wcsrchr(dir, L'\\');
+        if (slash) *slash = L'\0';
+
+        if (!EnsureDirectory(dir) || !WriteFileAtomic(path, RCM_TOOLS[i].data, RCM_TOOLS[i].size)) {
+            Notify(silent, c->displayName, MB_ICONERROR, L"Failed to write tool:\n%ls", path);
+            return false;
+        }
+        *changed = true;
+    }
+    return true;
+}
+
+static void removeTools(const Context* c, const wchar_t* moduleName) {
+    for (size_t i = 0; i < RCM_TOOL_COUNT; i++) {
+        if (!toolBelongsTo(i, moduleName)) continue;
+
+        wchar_t path[MAX_PATH];
+        if (!toolPath(c, i, path, ARRAYSIZE(path))) continue;
+        DeleteFileW(path);
+
+        wchar_t* slash = wcsrchr(path, L'\\');
+        if (slash) {
+            *slash = L'\0';
+            RemoveDirectoryW(path); /* fails if not empty, which is intended */
+        }
+    }
+    wchar_t binDir[MAX_PATH];
+    if (PathJoin(binDir, ARRAYSIZE(binDir), c->cmakeDir, L"bin")) RemoveDirectoryW(binDir);
+}
+
 static bool WriteEntryFiles(const Context* c) {
     bool ok = true;
     for (size_t i = 0; i < RCM_ENTRY_COUNT; i++) {
@@ -341,8 +399,12 @@ static int DoInstall(const Context* c, bool silent) {
         bool hasVer    = ModuleGetVersion(m.name, oldVer, ARRAYSIZE(oldVer));
         bool identical = exists && FileHasContent(m.path, RCM_MODULES[i].data, RCM_MODULES[i].size);
 
+        bool toolsChanged = false;
+        if (!installTools(c, m.name, silent, &toolsChanged)) return 1;
+
         if (identical) {
-            Log(L"[=] Module %ls is already up to date (v%ls)\n", m.name, c->version);
+            if (toolsChanged) Log(L"[^] Updating tools of module %ls (v%ls)\n", m.name, c->version);
+            else              Log(L"[=] Module %ls is already up to date (v%ls)\n", m.name, c->version);
         } else {
             if (exists && hasVer) Log(L"[^] Updating module %ls: v%ls -> v%ls\n", m.name, oldVer, c->version);
             else if (exists)      Log(L"[^] Updating module %ls (v%ls)\n", m.name, c->version);
@@ -446,6 +508,7 @@ static int DoUninstall(const Context* c, bool silent) {
             } else {
                 Log(L"[-] Removing module %ls\n", m.name);
                 DeleteFileW(m.path);
+                removeTools(c, m.name);
                 wchar_t modKey[512];
                 ModuleKeyPath(modKey, ARRAYSIZE(modKey), m.name, false);
                 RegDeleteTreeW(HKEY_CURRENT_USER, modKey);
